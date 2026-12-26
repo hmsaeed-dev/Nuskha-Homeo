@@ -21,6 +21,7 @@ import {
   Clock3,
   Settings,
   Info,
+  Trash2,
 } from 'lucide-react';
 import { SettingsTab, useSettingsContext } from '@/context/SettingsContext';
 import { fetchVisits } from '@/hooks/useVisits';
@@ -28,7 +29,7 @@ import { downloadCsv } from '@/utils/csv';
 import { playSuccessChime } from '@/utils/sound';
 import { FOLLOW_UP_REACTIONS } from '@/constants/vocab';
 import { AboutPanel } from './AboutPanel';
-import { CLINIC_CONFIG } from '@/config/clinic.config';
+import { CLINIC_CONFIG, type ClinicConfig } from '@/config/clinic.config';
 import {
   ConfirmDialog,
   Modal,
@@ -186,8 +187,7 @@ export const SettingsModal: React.FC = () => {
     closeSettings,
     activeTab,
     setActiveTab,
-    clinicConfig,
-    updateClinicConfig,
+    clinicConfig: savedConfig,
     saveClinicSettings,
     audioChimeEnabled,
     setAudioChimeEnabled,
@@ -199,13 +199,24 @@ export const SettingsModal: React.FC = () => {
     showSavedFeedback,
   } = useSettingsContext();
 
+  // What has been typed but not saved. Nothing is stored until Save Changes.
+  const [clinicEdits, setClinicEdits] = useState<Partial<ClinicConfig>>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [isDiscardOpen, setIsDiscardOpen] = useState(false);
+  const clinicConfig = { ...savedConfig, ...clinicEdits };
+  const hasUnsavedEdits = JSON.stringify(clinicConfig) !== JSON.stringify(savedConfig);
+  const updateClinicConfig = (updates: Partial<ClinicConfig>) => {
+    setSaveError(null);
+    setClinicEdits((prev) => ({ ...prev, ...updates }));
+  };
+
   const [exportState, setExportState] = useState<'idle' | 'busy' | 'failed'>('idle');
 
   const [shortcutSearch, setShortcutSearch] = useState('');
   const [pendingReset, setPendingReset] = useState<'clinic' | 'all' | null>(null);
   // Keeps the wording steady while the confirmation fades out.
   const [resetScope, setResetScope] = useState<'clinic' | 'all'>('all');
-  const durationOptionsKey = clinicConfig.availableCourseDurations.join(', ');
+  const durationOptionsKey = savedConfig.availableCourseDurations.join(', ');
   const courseDurationValues = Array.from(
     new Set([...clinicConfig.availableCourseDurations, clinicConfig.defaultCourseDays])
   ).sort((a, b) => a - b);
@@ -219,21 +230,21 @@ export const SettingsModal: React.FC = () => {
     setDurationOptionsInput(durationOptionsKey);
   }
 
-  const commitDurationOptions = () => {
-    const parsed = durationOptionsInput
+  const changeDurationOptions = (text: string) => {
+    setDurationOptionsInput(text);
+    const days = text
       .split(',')
       .map((value) => Number(value.trim()))
       .filter((value) => Number.isInteger(value) && value >= 1 && value <= 365);
-
-    if (parsed.length === 0) {
-      setDurationOptionsInput(clinicConfig.availableCourseDurations.join(', '));
-      return;
-    }
-
-    const durations = Array.from(new Set(parsed)).sort((a, b) => a - b);
-    setDurationOptionsInput(durations.join(', '));
-    updateClinicConfig({ availableCourseDurations: durations });
+    updateClinicConfig({
+      availableCourseDurations:
+        days.length > 0
+          ? Array.from(new Set(days)).sort((a, b) => a - b)
+          : savedConfig.availableCourseDurations,
+    });
   };
+  const tidyDurationOptions = () =>
+    setDurationOptionsInput(clinicConfig.availableCourseDurations.join(', '));
 
   // Filter shortcuts
   const filteredShortcuts = SHORTCUT_LIST.filter(
@@ -243,8 +254,35 @@ export const SettingsModal: React.FC = () => {
       item.category.toLowerCase().includes(shortcutSearch.toLowerCase())
   );
 
+  const dropEdits = () => {
+    setClinicEdits({});
+    setSaveError(null);
+    setDurationOptionsInput(durationOptionsKey);
+  };
+
+  const saveClinicChanges = async (changes: Partial<ClinicConfig>) => {
+    const problem = await saveClinicSettings(changes);
+    if (problem) setSaveError(problem);
+    else dropEdits();
+    return !problem;
+  };
+
   const handleSaveClinicSettings = async () => {
-    if (await saveClinicSettings()) closeSettings();
+    if (await saveClinicChanges(clinicEdits)) closeSettings();
+  };
+
+  const requestClose = () => {
+    if (hasUnsavedEdits) setIsDiscardOpen(true);
+    else {
+      dropEdits();
+      closeSettings();
+    }
+  };
+
+  const confirmDiscard = () => {
+    setIsDiscardOpen(false);
+    dropEdits();
+    closeSettings();
   };
 
   const askReset = (scope: 'clinic' | 'all') => {
@@ -253,8 +291,11 @@ export const SettingsModal: React.FC = () => {
   };
 
   const confirmReset = () => {
-    if (pendingReset === 'clinic') updateClinicConfig(CLINIC_CONFIG);
-    else resetToDefaults();
+    if (pendingReset === 'clinic') void saveClinicChanges(CLINIC_CONFIG);
+    else {
+      dropEdits();
+      void resetToDefaults();
+    }
     setPendingReset(null);
   };
 
@@ -309,7 +350,8 @@ export const SettingsModal: React.FC = () => {
     <>
       <Modal
         isOpen={isSettingsOpen}
-        onClose={closeSettings}
+        onClose={requestClose}
+        isBusy={isSavingSettings}
         title="Settings"
         subtitle="Shortcuts, clinic details and preferences"
         icon={Settings}
@@ -340,7 +382,7 @@ export const SettingsModal: React.FC = () => {
           </nav>
 
           <ModalBody>
-            {settingsError && <ModalError>{settingsError}</ModalError>}
+            {(saveError ?? settingsError) && <ModalError>{saveError ?? settingsError}</ModalError>}
 
             {activeTab === 'shortcuts' && (
               <>
@@ -459,12 +501,12 @@ export const SettingsModal: React.FC = () => {
                     id="course-duration-options"
                     type="text"
                     value={durationOptionsInput}
-                    onChange={(e) => setDurationOptionsInput(e.target.value)}
-                    onBlur={commitDurationOptions}
+                    onChange={(e) => changeDurationOptions(e.target.value)}
+                    onBlur={tidyDurationOptions}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault();
-                        commitDurationOptions();
+                        tidyDurationOptions();
                       }
                     }}
                     placeholder="3, 7, 15, 21, 30"
@@ -555,7 +597,7 @@ export const SettingsModal: React.FC = () => {
               {activeTab === 'clinic' ? 'Reset clinic profile' : 'Reset all settings'}
             </button>
           )}
-          {showSavedFeedback && !settingsError && (
+          {showSavedFeedback && !saveError && !settingsError && (
             <span
               role="status"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-reaction-improved"
@@ -565,17 +607,19 @@ export const SettingsModal: React.FC = () => {
           )}
           {activeTab === 'clinic' ? (
             <>
-              <Button onClick={closeSettings}>Close</Button>
+              <Button disabled={isSavingSettings} onClick={requestClose}>
+                Cancel
+              </Button>
               <Button
                 variant="primary"
-                disabled={isSavingSettings}
+                disabled={isSavingSettings || !hasUnsavedEdits}
                 onClick={() => void handleSaveClinicSettings()}
               >
                 {isSavingSettings ? 'Saving…' : 'Save Changes'}
               </Button>
             </>
           ) : (
-            <Button variant="primary" onClick={closeSettings}>
+            <Button variant="primary" onClick={requestClose}>
               Done
             </Button>
           )}
@@ -594,6 +638,15 @@ export const SettingsModal: React.FC = () => {
             : 'Clinic details, fee, course options, sounds and shortcut preferences will return to their defaults.'
         }
         confirmLabel="Reset"
+      />
+      <ConfirmDialog
+        isOpen={isDiscardOpen}
+        onClose={() => setIsDiscardOpen(false)}
+        onConfirm={confirmDiscard}
+        icon={Trash2}
+        title="Discard your changes?"
+        message="The changes to the clinic profile have not been saved."
+        confirmLabel="Discard"
       />
     </>
   );
