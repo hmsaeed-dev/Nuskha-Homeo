@@ -1,5 +1,23 @@
 const DEFAULT_TIMEZONE = 'Asia/Karachi';
 
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Making a formatter is slow and lists format thousands of dates, so each is kept. */
+function getFormatter(
+  locale: 'en-CA' | 'en-GB',
+  month: '2-digit' | 'short',
+  timeZone: string
+): Intl.DateTimeFormat {
+  const key = `${locale}|${month}|${timeZone}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    const day = month === '2-digit' ? '2-digit' : 'numeric';
+    formatter = new Intl.DateTimeFormat(locale, { timeZone, year: 'numeric', month, day });
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 const MONTHS: Record<string, string> = {
   jan: '01',
   feb: '02',
@@ -66,12 +84,7 @@ export function getClinicDateString(
   date: Date = new Date(),
   timeZone: string = DEFAULT_TIMEZONE
 ): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
+  return getFormatter('en-CA', '2-digit', timeZone).format(date);
 }
 
 /**
@@ -89,12 +102,7 @@ export function formatClinicDisplayDate(
     date = typeof input === 'string' ? new Date(input) : input;
   }
 
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(date);
+  return getFormatter('en-GB', 'short', timeZone).format(date);
 }
 
 /**

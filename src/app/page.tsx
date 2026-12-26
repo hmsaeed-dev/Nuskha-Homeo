@@ -7,8 +7,9 @@ import { HistoryTimelineRail } from '@/components/history/HistoryTimelineRail';
 import { UnfinishedConsultations } from '@/components/opd/UnfinishedConsultations';
 import { ConsultationComposer } from '@/components/opd/ConsultationComposer';
 import { usePatientsContext } from '@/context/PatientsContext';
+import { ReferenceError, ReferenceLoading } from '@/components/medicines/ReferenceMessage';
 import { BrandedLoader } from '@/components/ui/BrandedLoader';
-import type { Patient } from '@/types';
+import type { PatientSummary } from '@/types';
 import { isDialogOpen } from '@/utils/dialog';
 import { useOpdKeyboardNavigation } from '@/hooks/useOpdKeyboardNavigation';
 
@@ -19,7 +20,10 @@ export default function OpdPage() {
   const {
     patients,
     selectedPatient,
+    selectedPatientId,
     setSelectedPatientId,
+    openPatientError,
+    retryOpenPatient,
     searchQuery,
     setSearchQuery,
     saveConsultation,
@@ -52,14 +56,14 @@ export default function OpdPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const openPatient = (patient: Patient) => {
+  const openPatient = (patient: PatientSummary) => {
     setSelectedPatientId(patient.id);
     setFocusedVisitId(null);
     setSearchQuery('');
   };
 
   // With nobody selected, the doctor can start typing straight away
-  const isWaitingForPatient = !isLoading && !error && !selectedPatient;
+  const isWaitingForPatient = !isLoading && !error && !selectedPatientId;
   useEffect(() => {
     if (isWaitingForPatient && !isDialogOpen()) searchInputRef.current?.focus();
   }, [isWaitingForPatient]);
@@ -117,7 +121,7 @@ export default function OpdPage() {
 
       <UnfinishedConsultations
         patients={patients}
-        currentPatientId={selectedPatient?.id}
+        currentPatientId={selectedPatientId}
         onOpen={openPatient}
       />
 
@@ -133,6 +137,14 @@ export default function OpdPage() {
               onSaveConsultation={handleSaveConsultation}
             />
           </div>
+        </div>
+      ) : openPatientError ? (
+        <div className="rounded-2xl bg-white shadow-xs">
+          <ReferenceError message={openPatientError} onRetry={retryOpenPatient} />
+        </div>
+      ) : selectedPatientId ? (
+        <div className="rounded-2xl bg-white shadow-xs p-5">
+          <ReferenceLoading rows={8} />
         </div>
       ) : (
         <div className="flex-1 min-h-72 flex flex-col items-center justify-center gap-3 text-center">

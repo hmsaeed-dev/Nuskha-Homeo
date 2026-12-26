@@ -16,46 +16,50 @@ import {
   ArrowUpRight,
   type LucideIcon,
 } from 'lucide-react';
-import { FeeStatus, Gender, Patient, ReactionType } from '@/types';
+import { ReactionType, RegisterVisit } from '@/types';
 import { getDemographicCohort } from '@/utils/demographics';
-import { parseDisplayDateToClinicDate } from '@/lib/clinicDate';
 import { useSettingsContext } from '@/context/SettingsContext';
 import { getFeeStatusMeta, getReactionMeta, REACTIONS } from '@/constants/vocab';
 import { formatCurrency, formatDate } from '@/utils/formatters';
+import { downloadCsv } from '@/utils/csv';
+import { useVisits, VisitRange } from '@/hooks/useVisits';
+import { ReferenceError } from '@/components/medicines/ReferenceMessage';
+import { BrandedLoader } from '@/components/ui/BrandedLoader';
 
 type TimeHorizon = 'daily' | 'weekly' | 'monthly' | 'yearly';
 type OutcomeFilter = 'all' | 'dues' | ReactionType;
 
 interface DailyRegisterViewProps {
-  patients: Patient[];
   onOpenVisit?: (patientId: string, visitId: string) => void;
 }
 
-interface EnrichedVisit {
-  id: string;
-  patientId: string;
-  patientName: string;
+interface EnrichedVisit extends RegisterVisit {
   relation: string;
-  locality: string;
-  phone: string;
-  age: number;
-  gender: Gender;
-  date: string;
   parsedDate: Date;
-  tokenNo: number;
-  reaction: ReactionType;
-  symptoms: string;
-  prescriptions: Array<{
-    id: string;
-    remedy: string;
-    potency: string;
-    vehicle: string;
-    dosage: string;
-    isRepeat?: boolean;
-  }>;
-  durationDays?: number;
-  fee: number;
-  feeStatus: FeeStatus;
+}
+
+const toDateString = (date: Date): string =>
+  [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
+
+/** The first and last day of the period that holds a date. Weeks start on Monday. */
+function getPeriod(horizon: TimeHorizon, date: Date): VisitRange {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const day = date.getDate();
+  const between = (from: Date, to: Date) => ({ from: toDateString(from), to: toDateString(to) });
+  if (horizon === 'daily') return between(date, date);
+  if (horizon === 'weekly') {
+    const monday = day - ((date.getDay() + 6) % 7);
+    return between(new Date(year, month, monday), new Date(year, month, monday + 6));
+  }
+  if (horizon === 'monthly') {
+    return between(new Date(year, month, 1), new Date(year, month + 1, 0));
+  }
+  return between(new Date(year, 0, 1), new Date(year, 11, 31));
 }
 
 /** Outcome colours for the breakdown bar. First visits are neutral: no outcome yet. */
@@ -124,7 +128,6 @@ const KpiCard: React.FC<KpiCardProps> = ({ label, value, note, icon: Icon, isLea
 );
 
 export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
-  patients,
   onOpenVisit,
 }) => {
   const { clinicConfig } = useSettingsContext();
@@ -136,28 +139,20 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
   const [outcomeFilter, setOutcomeFilter] = useState<OutcomeFilter>('all');
   const [tokenSortAsc, setTokenSortAsc] = useState<boolean>(true);
 
-  // Parse all visits across the database with dates and patient demographic info
-  const allVisits: EnrichedVisit[] = useMemo(() => {
-    return patients.flatMap((p) =>
-      p.pastVisits.map((v) => {
-        // Canonical clinic date first; display strings like "Today" are only
-        // a fallback for legacy data that predates clinicDate.
-        const isoDate = v.clinicDate ?? parseDisplayDateToClinicDate(v.date);
-        const [year, month, day] = isoDate.split('-').map(Number);
-        const parsed = new Date(year, month - 1, day, 12);
+  // Only the period on screen is read, however many years are recorded.
+  const { visits, error, isLoading, retry } = useVisits(getPeriod(timeHorizon, selectedDate));
+  const horizonVisits: EnrichedVisit[] = useMemo(
+    () =>
+      visits.map((v) => {
+        const [year, month, day] = v.clinicDate.split('-').map(Number);
         return {
           ...v,
-          patientName: p.fullName,
-          relation: `${p.relationType} ${p.relativeName}`,
-          locality: p.locality,
-          phone: p.phone,
-          age: p.age,
-          gender: p.gender,
-          parsedDate: parsed,
+          relation: `${v.relationType} ${v.relativeName}`,
+          parsedDate: new Date(year, month - 1, day, 12),
         };
-      })
-    );
-  }, [patients]);
+      }),
+    [visits]
+  );
 
   // Navigate back/forward in time based on selected horizon
   const handleNavigatePeriod = (direction: -1 | 1) => {
@@ -177,53 +172,6 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
   const handleResetToToday = () => {
     setSelectedDate(new Date());
   };
-
-  // Filter visits matching the selected time horizon
-  const horizonVisits = useMemo(() => {
-    const targetYear = selectedDate.getFullYear();
-    const targetMonth = selectedDate.getMonth();
-    const targetDay = selectedDate.getDate();
-
-    if (timeHorizon === 'daily') {
-      return allVisits.filter((v) => {
-        const d = v.parsedDate;
-        return (
-          d.getFullYear() === targetYear &&
-          d.getMonth() === targetMonth &&
-          d.getDate() === targetDay
-        );
-      });
-    }
-
-    if (timeHorizon === 'weekly') {
-      // Find start of week (Monday) and end of week (Sunday)
-      const currentDay = selectedDate.getDay();
-      const diffToMonday = (currentDay === 0 ? -6 : 1) - currentDay;
-      const startOfWeek = new Date(selectedDate);
-      startOfWeek.setDate(selectedDate.getDate() + diffToMonday);
-      startOfWeek.setHours(0, 0, 0, 0);
-
-      const endOfWeek = new Date(startOfWeek);
-      endOfWeek.setDate(startOfWeek.getDate() + 6);
-      endOfWeek.setHours(23, 59, 59, 999);
-
-      return allVisits.filter((v) => {
-        return v.parsedDate >= startOfWeek && v.parsedDate <= endOfWeek;
-      });
-    }
-
-    if (timeHorizon === 'monthly') {
-      return allVisits.filter((v) => {
-        const d = v.parsedDate;
-        return d.getFullYear() === targetYear && d.getMonth() === targetMonth;
-      });
-    }
-
-    // Yearly
-    return allVisits.filter((v) => {
-      return v.parsedDate.getFullYear() === targetYear;
-    });
-  }, [allVisits, timeHorizon, selectedDate]);
 
   // Compute Period Label
   const periodLabel = useMemo(() => {
@@ -472,19 +420,10 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
       v.feeStatus,
     ]);
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `nuskha-${timeHorizon}-register-${selectedDate.toISOString().split('T')[0]}.csv`
+    downloadCsv(
+      `nuskha-${timeHorizon}-register-${selectedDate.toISOString().split('T')[0]}.csv`,
+      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n')
     );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   };
 
   return (
@@ -568,6 +507,14 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
         </div>
       </div>
 
+      {isLoading ? (
+        <BrandedLoader compact label="Preparing practice analytics…" />
+      ) : error ? (
+        <div className="rounded-2xl bg-white shadow-xs">
+          <ReferenceError message={error} onRetry={retry} />
+        </div>
+      ) : (
+      <>
       {/* ========================================================= */}
       {/* TIER 1: 4-COLUMN KPI STRIP (DYNAMICALLY COMPUTED)         */}
       {/* ========================================================= */}
@@ -1019,6 +966,8 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
           </table>
         </div>
       </section>
+      </>
+      )}
     </div>
   );
 };

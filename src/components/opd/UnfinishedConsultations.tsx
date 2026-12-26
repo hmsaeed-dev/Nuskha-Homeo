@@ -3,13 +3,13 @@
 import React from 'react';
 import { PencilLine } from 'lucide-react';
 import { hasDraftContent, useConsultationDrafts } from '@/context/ConsultationDraftsContext';
-import { Patient } from '@/types';
+import { PatientSummary } from '@/types';
 
 interface UnfinishedConsultationsProps {
-  patients: Patient[];
+  patients: PatientSummary[];
   /** The open patient is left out: their draft is already on screen. */
   currentPatientId?: string;
-  onOpen: (patient: Patient) => void;
+  onOpen: (patient: PatientSummary) => void;
 }
 
 /** Quick way back to consultations left unsaved. Hidden when there are none. */

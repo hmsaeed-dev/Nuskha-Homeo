@@ -2,25 +2,25 @@
 
 import React, { useId, useMemo, useState } from 'react';
 import { Search, UserRoundPlus } from 'lucide-react';
-import { Patient } from '@/types';
+import { PatientSummary } from '@/types';
 
 const MAX_RESULTS = 8;
 
 interface PatientSearchBarProps {
-  patients: Patient[];
+  patients: PatientSummary[];
   query: string;
   onQueryChange: (query: string) => void;
-  onSelectPatient: (patient: Patient) => void;
+  onSelectPatient: (patient: PatientSummary) => void;
   /** Opens registration, which picks up whatever has been typed here. */
   onRegisterNew: () => void;
   inputRef: React.RefObject<HTMLInputElement | null>;
 }
 
 /** Matches on any identifying detail; names that start with the query come first. */
-function findPatients(patients: Patient[], query: string): Patient[] {
+function findPatients(patients: PatientSummary[], query: string): PatientSummary[] {
   const q = query.toLowerCase().trim();
   if (!q) return [];
-  const startsWithQuery = (patient: Patient) => patient.fullName.toLowerCase().startsWith(q);
+  const startsWithQuery = (patient: PatientSummary) => patient.fullName.toLowerCase().startsWith(q);
   return patients
     .filter((patient) =>
       [patient.fullName, patient.relativeName, patient.phone, patient.mrn, patient.locality].some(

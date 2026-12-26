@@ -58,7 +58,8 @@ export interface PastVisit {
   awaitingConsultation?: boolean;
 }
 
-export interface Patient {
+/** A patient as listed and searched, without their history. */
+export interface PatientSummary {
   id: string;
   mrn: string; // Lifetime Medical Record Number (e.g. NK-1492)
   fullName: string;
@@ -72,7 +73,23 @@ export interface Patient {
   /** Canonical clinic-local ISO date of the most recent visit. */
   lastVisitClinicDate?: string;
   lastVisitDate: string;
+}
+
+/** A patient whose record is open, with every visit, newest first. */
+export interface Patient extends PatientSummary {
   pastVisits: PastVisit[];
+}
+
+/** A visit in the register, beside the details of the patient who made it. */
+export interface RegisterVisit extends PastVisit {
+  clinicDate: string;
+  patientName: string;
+  relationType: RelationType;
+  relativeName: string;
+  locality: string;
+  phone: string;
+  age: number;
+  gender: Gender;
 }
 
 export interface DemographicStyle {

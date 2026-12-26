@@ -1,4 +1,5 @@
 import { getPool, sql } from '@/db/pool';
+import { readPatiently } from '@/db/readPatiently';
 import { ApiError } from '@/lib/api/response';
 import {
   getAddedWords,
@@ -25,7 +26,6 @@ import {
   getKent,
   getKentIfReady,
   KentBook,
-  readPatiently,
 } from './books';
 
 /**

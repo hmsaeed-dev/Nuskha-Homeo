@@ -23,7 +23,8 @@ import {
   Info,
 } from 'lucide-react';
 import { SettingsTab, useSettingsContext } from '@/context/SettingsContext';
-import { usePatientsContext } from '@/context/PatientsContext';
+import { fetchVisits } from '@/hooks/useVisits';
+import { downloadCsv } from '@/utils/csv';
 import { playSuccessChime } from '@/utils/sound';
 import { FOLLOW_UP_REACTIONS } from '@/constants/vocab';
 import { AboutPanel } from './AboutPanel';
@@ -197,7 +198,7 @@ export const SettingsModal: React.FC = () => {
     showSavedFeedback,
   } = useSettingsContext();
 
-  const { patients } = usePatientsContext();
+  const [exportState, setExportState] = useState<'idle' | 'busy' | 'failed'>('idle');
 
   const [shortcutSearch, setShortcutSearch] = useState('');
   const [pendingReset, setPendingReset] = useState<'clinic' | 'all' | null>(null);
@@ -256,36 +257,33 @@ export const SettingsModal: React.FC = () => {
     setPendingReset(null);
   };
 
-  const handleExportCSV = () => {
-    const rows = [
-      ['Patient Name', 'Relation', 'Locality', 'Phone', 'Date', 'Token', 'Result', 'Fee', 'Status'],
-    ];
-
-    patients.forEach((p) => {
-      p.pastVisits.forEach((v) => {
-        rows.push([
-          p.fullName,
-          `${p.relationType} ${p.relativeName}`,
-          p.locality,
-          p.phone,
+  const handleExportCSV = async () => {
+    setExportState('busy');
+    try {
+      const visits = await fetchVisits();
+      const rows = [
+        ['Patient Name', 'Relation', 'Locality', 'Phone', 'Date', 'Token', 'Result', 'Fee', 'Status'],
+        ...visits.map((v) => [
+          v.patientName,
+          `${v.relationType} ${v.relativeName}`,
+          v.locality,
+          v.phone,
           v.date,
           String(v.tokenNo),
           v.reaction,
           String(v.fee),
           v.feeStatus,
-        ]);
-      });
-    });
-
-    const csvContent =
-      'data:text/csv;charset=utf-8,' + rows.map((e) => e.map((val) => `"${val}"`).join(',')).join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `nuskha-opd-register-${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+        ]),
+      ];
+      downloadCsv(
+        `nuskha-opd-register-${new Date().toISOString().split('T')[0]}.csv`,
+        rows.map((e) => e.map((val) => `"${val}"`).join(',')).join('\n')
+      );
+      setExportState('idle');
+    } catch (err) {
+      console.error('Exporting the register failed:', err);
+      setExportState('failed');
+    }
   };
 
   const textField = (
@@ -531,15 +529,18 @@ export const SettingsModal: React.FC = () => {
                   <div className="flex-1">
                     <span className="block text-base font-semibold">Export register</span>
                     <span className="block text-sm text-content-secondary">
-                      Download every recorded visit as a CSV spreadsheet
+                      {exportState === 'failed'
+                        ? 'The register could not be exported. Please try again.'
+                        : 'Download every recorded visit as a CSV spreadsheet'}
                     </span>
                   </div>
                   <button
                     type="button"
-                    onClick={handleExportCSV}
-                    className="px-4 py-1.5 rounded-full border border-[#b8c2be] bg-white text-sm font-semibold hover:bg-brand-surface-subtle cursor-pointer"
+                    onClick={() => void handleExportCSV()}
+                    disabled={exportState === 'busy'}
+                    className="px-4 py-1.5 rounded-full border border-[#b8c2be] bg-white text-sm font-semibold hover:bg-brand-surface-subtle cursor-pointer disabled:opacity-60 disabled:cursor-default"
                   >
-                    Export CSV
+                    {exportState === 'busy' ? 'Exporting…' : 'Export CSV'}
                   </button>
                 </div>
               </div>
