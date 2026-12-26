@@ -39,6 +39,7 @@ import {
   modalInputClass,
 } from '@/components/ui/modal';
 import { Button } from '@/components/ui/Button';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 const TABS: ReadonlyArray<{
   id: SettingsTab;
@@ -410,13 +411,11 @@ export const SettingsModal: React.FC = () => {
                   updateClinicConfig({ address })
                 )}
                 <ModalField label="Default Fee" htmlFor="clinic-default-fee" icon={Coins}>
-                  <input
+                  <AmountInput
                     id="clinic-default-fee"
-                    type="number"
-                    min="0"
                     value={clinicConfig.defaultConsultationFee}
-                    onChange={(e) =>
-                      updateClinicConfig({ defaultConsultationFee: Number(e.target.value) })
+                    onValueChange={(defaultConsultationFee) =>
+                      updateClinicConfig({ defaultConsultationFee })
                     }
                     className={modalInputClass}
                   />

@@ -3,6 +3,7 @@
 import React, { useEffect, useCallback, useState, useRef } from 'react';
 import { RotateCcw, Plus, CheckCircle2, Printer, Trash2 } from 'lucide-react';
 import { Button, fieldClass } from '@/components/ui/Button';
+import { AmountInput } from '@/components/ui/AmountInput';
 import { Notice } from '@/components/ui/Notice';
 import { FeeStatus, PastVisit, Patient, ReactionType, PrescriptionItem } from '@/types';
 import { useSettingsContext } from '@/context/SettingsContext';
@@ -388,13 +389,11 @@ export const ConsultationComposer: React.FC<ConsultationComposerProps> = ({
           <label htmlFor="fee" className="font-display text-base font-bold text-content-primary">
             Fee ({clinicConfig.currency})
           </label>
-          <input
+          <AmountInput
             id="fee"
             data-opd-focusable
-            type="number"
-            min="0"
             value={fee}
-            onChange={(e) => setFee(Number(e.target.value))}
+            onValueChange={setFee}
             className={`${fieldClass} h-11 px-3.5 rounded-xl text-base font-bold tabular-nums`}
           />
           <div

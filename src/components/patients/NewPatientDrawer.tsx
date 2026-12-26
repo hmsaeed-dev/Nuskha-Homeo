@@ -14,6 +14,7 @@ import {
   ModalFooter,
 } from '@/components/ui/modal';
 import { Button } from '@/components/ui/Button';
+import { AmountInput } from '@/components/ui/AmountInput';
 import {
   EMPTY_PATIENT_FORM,
   findPatientFormProblem,
@@ -132,12 +133,10 @@ export const NewPatientDrawer: React.FC<NewPatientDrawerProps> = ({
                 <label htmlFor="opd-initial-fee" className="text-sm font-semibold">
                   Fee ({clinicConfig.currency})
                 </label>
-                <input
+                <AmountInput
                   id="opd-initial-fee"
-                  type="number"
-                  min="0"
                   value={fee}
-                  onChange={(e) => setFeeOverride(Number(e.target.value))}
+                  onValueChange={setFeeOverride}
                   className="w-full min-w-0 h-8 rounded-lg bg-white border border-border-field text-center font-mono text-lg font-bold focus:outline-none focus:ring-2 focus:ring-brand-primary"
                 />
               </div>
