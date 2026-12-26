@@ -5,21 +5,21 @@
   <title>Print</title>
   <style>
     * { box-sizing: border-box; }
-    body { height: 100vh; margin: 0; display: flex; flex-direction: column; background: #f3f7f4; color: #172721; font: 14px "Segoe UI", system-ui, sans-serif; }
-    form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 14px 18px; background: #fff; border-bottom: 1px solid #dce6e0; }
-    label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: #52635a; }
-    select, input, button { height: 38px; border: 1px solid #b9cbc1; border-radius: 9px; background: #fff; color: #172721; font: inherit; font-size: 14px; padding: 0 10px; }
+    body { height: 100vh; margin: 0; display: flex; flex-direction: column; background: #eef3f1; color: #101816; font: 14px "Segoe UI", system-ui, sans-serif; }
+    form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 14px 18px; background: #fff; border-bottom: 1px solid #b6cac4; }
+    label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: #384c47; }
+    select, input, button { height: 40px; border: 1px solid #7d938c; border-radius: 12px; background: #fff; color: #101816; font: inherit; font-size: 14px; padding: 0 10px; }
     #printer { width: 250px; }
     #copies { width: 72px; }
     .actions { display: flex; gap: 8px; margin-left: auto; }
     button { padding: 0 16px; font-weight: 600; cursor: pointer; }
-    button:hover { background: #edf5f0; }
-    button[type="submit"] { border-color: #075747; background: #075747; color: #fff; }
-    button[type="submit"]:hover { background: #063f35; }
+    button:hover:not(:disabled) { background: #eef3f1; }
+    button[type="submit"] { border-color: #075247; background: #075247; color: #fff; }
+    button[type="submit"]:hover:not(:disabled) { background: #043831; }
     button:disabled { opacity: .55; cursor: default; }
-    :focus-visible { outline: 2px solid #075747; outline-offset: 2px; }
-    #message { margin: 0; padding: 10px 18px; background: #fff1f1; color: #a73546; }
-    #message.done { background: #edf8f1; color: #176b50; }
+    :focus-visible { outline: 2px solid #075247; outline-offset: 2px; }
+    #message { margin: 0; padding: 10px 18px; background: #ffd5d0; color: #a01010; }
+    #message.done { background: #c4ecd7; color: #0c5734; }
     #message[hidden] { display: none; }
     iframe { flex: 1; width: 100%; border: 0; }
   </style>

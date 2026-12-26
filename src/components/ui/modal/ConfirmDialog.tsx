@@ -1,6 +1,7 @@
 import React from 'react';
 import { type LucideIcon } from 'lucide-react';
-import { Modal, ModalBody, ModalButton, ModalError, ModalFooter } from './Modal';
+import { Button } from '@/components/ui/Button';
+import { Modal, ModalBody, ModalError, ModalFooter } from './Modal';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -43,12 +44,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       {error && <ModalError>{error}</ModalError>}
     </ModalBody>
     <ModalFooter>
-      <ModalButton data-autofocus disabled={isBusy} onClick={onClose}>
+      <Button data-autofocus disabled={isBusy} onClick={onClose}>
         Cancel
-      </ModalButton>
-      <ModalButton variant="danger" disabled={isBusy} onClick={onConfirm}>
+      </Button>
+      <Button variant="danger" disabled={isBusy} onClick={onConfirm}>
         {confirmLabel}
-      </ModalButton>
+      </Button>
     </ModalFooter>
   </Modal>
 );

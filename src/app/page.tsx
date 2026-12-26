@@ -2,6 +2,7 @@
 
 import React, { useRef, useEffect } from 'react';
 import { AlertTriangle, RefreshCw, Stethoscope } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { PatientSearchBar } from '@/components/patients/PatientSearchBar';
 import { HistoryTimelineRail } from '@/components/history/HistoryTimelineRail';
 import { UnfinishedConsultations } from '@/components/opd/UnfinishedConsultations';
@@ -87,22 +88,18 @@ export default function OpdPage() {
   if (error) {
     return (
       <main className="flex-1 p-6 flex items-center justify-center">
-        <div className="max-w-md w-full bg-white rounded-2xl p-6 shadow-sm border border-rose-200 flex flex-col gap-3 text-center">
-          <div className="w-11 h-11 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+        <div className="max-w-md w-full bg-white rounded-2xl p-6 shadow-xs flex flex-col gap-3 text-center">
+          <div className="w-11 h-11 rounded-xl bg-reaction-aggravated-container text-reaction-aggravated flex items-center justify-center mx-auto">
             <AlertTriangle className="w-5 h-5" />
           </div>
           <h2 className="font-display text-lg font-bold text-content-primary">
-            Database Connection Unavailable
+            Database connection unavailable
           </h2>
-          <p className="text-xs text-content-secondary leading-relaxed">{error}</p>
-          <button
-            type="button"
-            onClick={() => void refreshPatients()}
-            className="mt-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-primary hover:bg-brand-primary-hover text-white text-xs font-bold cursor-pointer transition-colors"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Retry Connection
-          </button>
+          <p className="text-sm text-content-secondary leading-relaxed">{error}</p>
+          <Button variant="primary" className="mt-1" onClick={() => void refreshPatients()}>
+            <RefreshCw className="w-4 h-4" />
+            Retry
+          </Button>
         </div>
       </main>
     );
@@ -127,7 +124,7 @@ export default function OpdPage() {
 
       {selectedPatient ? (
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(290px,1fr)_minmax(0,2fr)] gap-5 lg:gap-6 items-start">
-          <div data-opd-column="history" className="min-w-0">
+          <div data-opd-column="history" className="contents lg:block min-w-0">
             <HistoryTimelineRail key={selectedPatient.id} patient={selectedPatient} />
           </div>
           <div data-opd-column="editor" className="min-w-0">

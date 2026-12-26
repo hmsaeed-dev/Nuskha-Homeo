@@ -33,12 +33,12 @@ import {
   ConfirmDialog,
   Modal,
   ModalBody,
-  ModalButton,
   ModalError,
   ModalField,
   ModalFooter,
   modalInputClass,
 } from '@/components/ui/modal';
+import { Button } from '@/components/ui/Button';
 
 const TABS: ReadonlyArray<{
   id: SettingsTab;
@@ -52,9 +52,9 @@ const TABS: ReadonlyArray<{
 ];
 
 const secondaryRowClass =
-  'p-4 rounded-[20px] bg-[#f0f3f2] border border-[#d7dfdc] flex items-center gap-4';
+  'p-4 rounded-xl bg-brand-surface flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-3';
 const rowIconClass =
-  'w-10 h-10 rounded-full bg-[#dcefe9] text-brand-primary-dark flex items-center justify-center shrink-0';
+  'w-10 h-10 rounded-full bg-brand-primary-container text-brand-primary-dark flex items-center justify-center shrink-0';
 
 interface ShortcutItem {
   id: string;
@@ -70,42 +70,42 @@ const SHORTCUT_LIST: ShortcutItem[] = [
     id: 'f1',
     category: 'Navigation',
     keys: ['F1'],
-    description: 'Switch to OPD Workspace',
+    description: 'Open OPD',
     context: 'Global',
   },
   {
     id: 'f2',
     category: 'Navigation',
     keys: ['F2'],
-    description: 'Register New Patient',
+    description: 'Register a new patient',
     context: 'Global',
   },
   {
     id: 'f3',
     category: 'Navigation',
     keys: ['F3'],
-    description: 'Switch to Daily Register (Session Log)',
+    description: 'Open Analytics',
     context: 'Global',
   },
   {
     id: 'f7',
     category: 'Navigation',
     keys: ['F7'],
-    description: 'Switch to Medicines Reference',
+    description: 'Open Medicines',
     context: 'Global',
   },
   {
     id: 'help',
     category: 'Navigation',
     keys: ['?'],
-    description: 'Open Settings',
+    description: 'Open Settings and shortcuts',
     context: 'Global',
   },
   {
     id: 'esc',
     category: 'Navigation',
     keys: ['Esc'],
-    description: 'Dismiss Drawer / Modal / Dropdown',
+    description: 'Close a pop-up or list',
     context: 'Global',
   },
 
@@ -114,14 +114,14 @@ const SHORTCUT_LIST: ShortcutItem[] = [
     id: 'search-alt-s',
     category: 'Search',
     keys: ['Alt', 'S'],
-    description: 'Jump to & select Patient Search input',
+    description: 'Go to patient search',
     context: 'OPD Workspace',
   },
   {
     id: 'search-slash',
     category: 'Search',
     keys: ['/'],
-    description: 'Quick-focus search bar (when not typing)',
+    description: 'Go to patient search (when not typing)',
     context: 'OPD Workspace',
   },
   {
@@ -137,28 +137,28 @@ const SHORTCUT_LIST: ShortcutItem[] = [
     id: 'save-next',
     category: 'Consultation',
     keys: ['Ctrl', '↵'],
-    description: 'Save Consultation & Refocus Search for next patient',
+    description: 'Save the consultation and go to the next patient',
     context: 'OPD Workspace',
   },
   {
     id: 'repeat-last',
     category: 'Consultation',
     keys: ['Alt', 'R'],
-    description: 'Repeat Previous Visit Prescription',
+    description: 'Repeat the last prescription',
     context: 'OPD Workspace',
   },
   {
     id: 'add-row',
     category: 'Consultation',
     keys: ['Alt', 'A'],
-    description: 'Add new medicine row to prescription table',
+    description: 'Add a medicine',
     context: 'OPD Workspace',
   },
   ...FOLLOW_UP_REACTIONS.map((reaction) => ({
     id: `rx-${reaction.shortcut}`,
     category: 'Consultation' as const,
     keys: [reaction.shortcut],
-    description: `Mark Remedy Reaction: "${reaction.label}"`,
+    description: `Set the reaction to ${reaction.label}`,
     context: 'OPD Workspace',
   })),
 
@@ -167,14 +167,14 @@ const SHORTCUT_LIST: ShortcutItem[] = [
     id: 'auto-down',
     category: 'Autocomplete',
     keys: ['↓', '↑'],
-    description: 'Browse medicine suggestions in autocomplete dropdown',
+    description: 'Move through medicine suggestions',
     context: 'Medicine Input',
   },
   {
     id: 'auto-enter',
     category: 'Autocomplete',
     keys: ['Enter'],
-    description: 'Select highlighted remedy from dropdown',
+    description: 'Choose the highlighted medicine',
     context: 'Medicine Input',
   },
 ];
@@ -318,7 +318,7 @@ export const SettingsModal: React.FC = () => {
         <div className="min-h-0 flex-1 flex flex-col md:flex-row">
           <nav
             aria-label="Settings sections"
-            className="shrink-0 flex md:flex-col gap-1.5 overflow-x-auto px-5 sm:px-8 py-4 md:w-64 md:px-5 md:py-6 border-b md:border-b-0 md:border-r border-border-subtle"
+            className="shrink-0 grid grid-cols-2 sm:grid-cols-4 md:flex md:flex-col gap-1.5 px-5 sm:px-8 py-4 md:w-64 md:px-5 md:py-6 border-b md:border-b-0 md:border-r border-border-subtle"
           >
             {TABS.map(({ id, label, icon: Icon }) => (
               <button
@@ -326,10 +326,10 @@ export const SettingsModal: React.FC = () => {
                 type="button"
                 aria-current={activeTab === id ? 'page' : undefined}
                 onClick={() => setActiveTab(id)}
-                className={`h-11 shrink-0 px-4 rounded-full flex items-center gap-2.5 text-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+                className={`h-11 shrink-0 px-3 md:px-4 rounded-xl flex items-center gap-2.5 text-left leading-tight text-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
                   activeTab === id
-                    ? 'bg-brand-primary text-white shadow-sm'
-                    : 'text-content-primary hover:bg-[#f0f3f2]'
+                    ? 'bg-brand-primary text-white'
+                    : 'text-content-primary hover:bg-brand-surface'
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -370,7 +370,7 @@ export const SettingsModal: React.FC = () => {
                               {item.keys.map((k) => (
                                 <kbd
                                   key={k}
-                                  className="px-2 py-1 rounded-lg text-xs font-mono font-bold bg-[#f0f3f2] border border-[#d7dfdc] min-w-8 text-center"
+                                  className="px-2 py-1 rounded-lg text-xs font-mono font-bold bg-brand-surface border border-border-subtle min-w-8 text-center"
                                 >
                                   {k}
                                 </kbd>
@@ -481,25 +481,21 @@ export const SettingsModal: React.FC = () => {
                   <span className={rowIconClass}>
                     <Volume2 className="w-5 h-5" />
                   </span>
-                  <label htmlFor="pref-audio" className="flex-1 cursor-pointer">
+                  <label htmlFor="pref-audio" className="flex-1 basis-40 cursor-pointer">
                     <span className="block text-base font-semibold">Confirmation sounds</span>
                     <span className="block text-sm text-content-secondary">
                       Play a short tone on save, registration, settled dues and errors
                     </span>
                   </label>
-                  <button
-                    type="button"
-                    onClick={playSuccessChime}
-                    className="px-3 py-1.5 rounded-full border border-[#b8c2be] bg-white text-sm font-semibold hover:bg-brand-surface-subtle cursor-pointer"
-                  >
+                  <Button size="sm" onClick={playSuccessChime}>
                     Test
-                  </button>
+                  </Button>
                   <input
                     id="pref-audio"
                     type="checkbox"
                     checked={audioChimeEnabled}
                     onChange={(e) => setAudioChimeEnabled(e.target.checked)}
-                    className="w-5 h-5 accent-brand-primary cursor-pointer"
+                    className="w-5 h-5 accent-brand-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
                   />
                 </div>
 
@@ -507,7 +503,7 @@ export const SettingsModal: React.FC = () => {
                   <span className={rowIconClass}>
                     <Keyboard className="w-5 h-5" />
                   </span>
-                  <label htmlFor="pref-single-key" className="flex-1 cursor-pointer">
+                  <label htmlFor="pref-single-key" className="flex-1 basis-40 cursor-pointer">
                     <span className="block text-base font-semibold">Single-key reactions</span>
                     <span className="block text-sm text-content-secondary">
                       Use keys 1 to 3 without holding Alt
@@ -518,7 +514,7 @@ export const SettingsModal: React.FC = () => {
                     type="checkbox"
                     checked={singleKeyShortcutsEnabled}
                     onChange={(e) => setSingleKeyShortcutsEnabled(e.target.checked)}
-                    className="w-5 h-5 accent-brand-primary cursor-pointer"
+                    className="w-5 h-5 accent-brand-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
                   />
                 </div>
 
@@ -526,7 +522,7 @@ export const SettingsModal: React.FC = () => {
                   <span className={rowIconClass}>
                     <Download className="w-5 h-5" />
                   </span>
-                  <div className="flex-1">
+                  <div className="flex-1 basis-40">
                     <span className="block text-base font-semibold">Export register</span>
                     <span className="block text-sm text-content-secondary">
                       {exportState === 'failed'
@@ -534,14 +530,13 @@ export const SettingsModal: React.FC = () => {
                         : 'Download every recorded visit as a CSV spreadsheet'}
                     </span>
                   </div>
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
                     onClick={() => void handleExportCSV()}
                     disabled={exportState === 'busy'}
-                    className="px-4 py-1.5 rounded-full border border-[#b8c2be] bg-white text-sm font-semibold hover:bg-brand-surface-subtle cursor-pointer disabled:opacity-60 disabled:cursor-default"
                   >
                     {exportState === 'busy' ? 'Exporting…' : 'Export CSV'}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -555,7 +550,7 @@ export const SettingsModal: React.FC = () => {
             <button
               type="button"
               onClick={() => askReset(activeTab === 'clinic' ? 'clinic' : 'all')}
-              className="mr-auto h-12 px-2 inline-flex items-center gap-2 text-sm font-semibold text-content-secondary hover:text-reaction-aggravated transition-colors cursor-pointer"
+              className="mr-auto h-11 px-2 -ml-2 rounded-xl inline-flex items-center gap-2 text-sm font-semibold text-content-secondary hover:text-reaction-aggravated transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
             >
               <RotateCcw className="w-4 h-4" />
               {activeTab === 'clinic' ? 'Reset clinic profile' : 'Reset all settings'}
@@ -571,19 +566,19 @@ export const SettingsModal: React.FC = () => {
           )}
           {activeTab === 'clinic' ? (
             <>
-              <ModalButton onClick={closeSettings}>Close</ModalButton>
-              <ModalButton
+              <Button onClick={closeSettings}>Close</Button>
+              <Button
                 variant="primary"
                 disabled={isSavingSettings}
                 onClick={() => void handleSaveClinicSettings()}
               >
-                {isSavingSettings ? 'Saving...' : 'Save Changes'}
-              </ModalButton>
+                {isSavingSettings ? 'Saving…' : 'Save Changes'}
+              </Button>
             </>
           ) : (
-            <ModalButton variant="primary" onClick={closeSettings}>
+            <Button variant="primary" onClick={closeSettings}>
               Done
-            </ModalButton>
+            </Button>
           )}
         </ModalFooter>
       </Modal>

@@ -14,6 +14,7 @@ import { playUiCue } from '@/utils/sound';
 import { usePatientsContext } from '@/context/PatientsContext';
 import { useSettingsContext } from '@/context/SettingsContext';
 import { PatientActions } from '@/components/patients/PatientActions';
+import { Notice } from '@/components/ui/Notice';
 import { VisitCard } from './VisitCard';
 
 interface HistoryTimelineRailProps {
@@ -66,10 +67,10 @@ export const HistoryTimelineRail: React.FC<HistoryTimelineRailProps> = ({
   };
 
   return (
-    <section className="flex flex-col gap-5">
+    <section className="contents lg:flex lg:flex-col lg:gap-5">
       {/* Patient Identity Banner (Unified Brand Hero Dark Green) */}
       <div
-        className="rounded-2xl bg-brand-primary-dark text-white p-5 shadow-sm flex flex-col gap-4 shrink-0 transition-colors duration-200"
+        className="rounded-2xl bg-brand-primary-dark text-white p-5 shadow-xs flex flex-col gap-4 shrink-0"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
@@ -85,7 +86,7 @@ export const HistoryTimelineRail: React.FC<HistoryTimelineRailProps> = ({
               </span>
               <span>·</span>
               <span
-                className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-white/20 border border-white/25 text-white"
+                className="px-2 py-0.5 rounded-md text-xs font-bold bg-white/20 border border-white/25 text-white"
               >
                 {patient.age} Y
               </span>
@@ -96,15 +97,17 @@ export const HistoryTimelineRail: React.FC<HistoryTimelineRailProps> = ({
         </div>
 
         {/* Secondary Contact Bar */}
-        <div className="flex items-center gap-4 text-xs text-white/80 font-medium pt-1">
+        <div className="flex items-center gap-4 text-xs text-white/90 font-medium pt-1 flex-wrap">
           <span className="flex items-center gap-1.5">
-            <MapPin className="w-3.5 h-3.5 text-brand-primary-light" />
+            <MapPin className="w-3.5 h-3.5 text-brand-dark-accent" />
             {patient.locality}
           </span>
-          <span className="flex items-center gap-1.5 font-mono">
-            <Phone className="w-3.5 h-3.5 text-brand-primary-light" />
-            {patient.phone}
-          </span>
+          {patient.phone && (
+            <span className="flex items-center gap-1.5 font-mono">
+              <Phone className="w-3.5 h-3.5 text-brand-dark-accent" />
+              {patient.phone}
+            </span>
+          )}
         </div>
 
         {/* 1-Click Settle Dues Action on Patient Banner */}
@@ -112,28 +115,29 @@ export const HistoryTimelineRail: React.FC<HistoryTimelineRailProps> = ({
           <button
             type="button"
             onClick={() => void handleSettleDues()}
-            className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-white font-bold text-xs shadow-md transition-all active:scale-95 cursor-pointer animate-in fade-in"
-            title={`Click to settle outstanding dues of ${formatCurrency(totalDue, clinicConfig.currency)}`}
+            className="self-start inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-reaction-stable-container hover:bg-white text-reaction-stable font-bold text-xs transition-colors cursor-pointer animate-in fade-in focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            title={`Mark ${formatCurrency(totalDue, clinicConfig.currency)} as paid`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Settle Due: {formatCurrency(totalDue, clinicConfig.currency)}</span>
           </button>
         ) : isSettledJustNow ? (
-          <span className="self-start inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-500 text-white font-bold text-xs shadow-xs animate-in fade-in">
+          <span
+            role="status"
+            className="self-start inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-reaction-improved-container text-reaction-improved font-bold text-xs animate-in fade-in"
+          >
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Dues Cleared!</span>
+            <span>Dues cleared</span>
           </span>
         ) : null}
       </div>
 
       {settleError?.patientId === patient.id && (
-        <div role="alert" className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
-          Dues were not settled. {settleError.message}
-        </div>
+        <Notice tone="error">Dues were not settled. {settleError.message}</Notice>
       )}
 
-      {/* History Feed */}
-      <div className="flex flex-col gap-3">
+      {/* Past visits. On a narrow screen the consultation form comes before them. */}
+      <div className="order-1 lg:order-none min-w-0 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-base font-bold text-content-primary">
             History
@@ -147,7 +151,7 @@ export const HistoryTimelineRail: React.FC<HistoryTimelineRailProps> = ({
             <button
               type="button"
               onClick={() => printHistory(patient, clinicConfig)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-brand-primary hover:bg-brand-primary-container transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+              className="-mr-2.5 inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl text-xs font-semibold text-brand-primary hover:bg-brand-primary-container transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
             >
               <Printer className="w-3.5 h-3.5" />
               Print history
@@ -157,14 +161,11 @@ export const HistoryTimelineRail: React.FC<HistoryTimelineRailProps> = ({
 
         <div ref={historyScrollRef}>
           {patient.pastVisits.length === 0 ? (
-            <div className="text-center py-12 text-xs text-content-secondary bg-brand-surface-subtle rounded-2xl p-6 shadow-2xs">
-              No past visits.
-              <div className="mt-1 text-xs text-brand-primary font-bold">
-                First Visit.
-              </div>
-            </div>
+            <p className="rounded-2xl bg-white shadow-xs px-5 py-10 text-center text-sm text-content-secondary">
+              No past visits
+            </p>
           ) : (
-            <div className="flex flex-col gap-3 my-1">
+            <div className="flex flex-col gap-3">
               {patient.pastVisits.map((visit, index) => (
                 <VisitCard
                   key={visit.id}

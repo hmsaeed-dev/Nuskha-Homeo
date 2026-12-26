@@ -15,6 +15,7 @@ import {
   ArrowUpRight,
   type LucideIcon,
 } from 'lucide-react';
+import { Button, FOCUS_RING, fieldClass } from '@/components/ui/Button';
 import { ReactionType, RegisterVisit } from '@/types';
 import { getDemographicCohort } from '@/utils/demographics';
 import { useSettingsContext } from '@/context/SettingsContext';
@@ -78,11 +79,11 @@ const COHORTS = [
 
 const DONUT_RADIUS = 38;
 
-const FOCUS_RING =
-  'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary';
+const countOf = (count: number, singular: string) =>
+  `${count.toLocaleString('en-US')} ${count === 1 ? singular : `${singular}s`}`;
 
 const filterPillClass = (isActive: boolean) =>
-  `px-3 py-1.5 rounded-full text-xs font-semibold tabular-nums transition-colors cursor-pointer ${FOCUS_RING} ${
+  `h-9 px-3 rounded-xl text-xs font-semibold tabular-nums transition-colors cursor-pointer ${FOCUS_RING} ${
     isActive
       ? 'bg-brand-primary text-white'
       : 'text-content-secondary hover:bg-brand-surface hover:text-content-primary'
@@ -429,7 +430,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       {/* Period: the same switch as the Medicines tab, with the dates beside it. */}
       <div className="flex flex-col sm:flex-row sm:justify-between gap-3">
         <h1 className="sr-only">Analytics</h1>
@@ -503,13 +504,13 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
       {/* ========================================================= */}
       {/* TIER 1: 4-COLUMN KPI STRIP (DYNAMICALLY COMPUTED)         */}
       {/* ========================================================= */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
         <KpiCard
           isLead
           label="Patients Seen"
           icon={Users}
           value={metrics.totalPatients.toLocaleString('en-US')}
-          note={`${metrics.firstVisitCount} new · ${metrics.totalPatients - metrics.firstVisitCount} follow-ups`}
+          note={`${metrics.firstVisitCount} new · ${countOf(metrics.totalPatients - metrics.firstVisitCount, 'follow-up')}`}
         />
         <KpiCard
           label="Revenue & Fees"
@@ -545,21 +546,11 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Left Card: Volume Throughput Trend Chart */}
         <article className="lg:col-span-7 rounded-2xl bg-white p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-display text-base font-bold text-content-primary">
-                Patient Volume Trend
-              </h2>
-              <span className="text-xs text-content-secondary">
-                {periodLabel}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="flex items-center gap-1.5 text-content-secondary font-semibold">
-                <span className="w-2.5 h-2.5 rounded-sm bg-brand-primary" />
-                Patients
-              </span>
-            </div>
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="font-display text-base font-bold text-content-primary">
+              Patient Volume Trend
+            </h2>
+            <span className="shrink-0 text-xs font-medium text-content-secondary">{periodLabel}</span>
           </div>
 
           {/* Column chart. Keyed by horizon so columns never morph between scales. */}
@@ -615,7 +606,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
               Outcomes &amp; Demographics
             </h2>
             <span className="shrink-0 text-xs font-medium tabular-nums text-content-secondary">
-              {metrics.totalPatients} consultations
+              {countOf(metrics.totalPatients, 'consultation')}
             </span>
           </div>
 
@@ -677,7 +668,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
               <div className="flex items-center justify-between text-xs font-semibold">
                 <span className="text-content-secondary">Patient Demographics</span>
                 <span className="text-xs font-medium tabular-nums text-content-secondary">
-                  {metrics.totalPatients} patients
+                  {countOf(metrics.totalPatients, 'patient')}
                 </span>
               </div>
 
@@ -764,7 +755,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
               onChange={(e) => setFilterText(e.target.value)}
               aria-label="Filter consultations"
               placeholder="Filter by patient, relative, area or remedy"
-              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-white border border-border-subtle text-sm text-content-primary placeholder:text-content-secondary focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              className={`${fieldClass} h-11 pl-10 pr-3.5 rounded-xl text-sm`}
             />
           </div>
 
@@ -784,7 +775,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
                 type="button"
                 onClick={() => setOutcomeFilter(reaction.value as ReactionType)}
                 aria-pressed={outcomeFilter === reaction.value}
-              className={filterPillClass(outcomeFilter === reaction.value)}
+                className={filterPillClass(outcomeFilter === reaction.value)}
               >
                 {reaction.label} ({metrics.reactionCounts[reaction.value]})
               </button>
@@ -800,15 +791,15 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
             </button>
 
             {/* Export CSV Button */}
-            <button
-              type="button"
+            <Button
+              size="sm"
               onClick={handleExportCSV}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-border-subtle hover:bg-brand-surface text-content-primary text-xs font-semibold transition-colors ml-auto cursor-pointer ${FOCUS_RING}`}
-              title="Download filtered log as CSV"
+              className="ml-auto"
+              title="Download the visits listed below as CSV"
             >
-              <Download className="w-3.5 h-3.5 text-brand-primary" />
-              <span>Export CSV</span>
-            </button>
+              <Download className="w-4 h-4 text-brand-primary" />
+              Export CSV
+            </Button>
           </div>
         </div>
 
@@ -818,16 +809,18 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
             <thead className="text-xs text-content-secondary border-b border-border-subtle">
               <tr>
                 <th
-                  className="px-4 py-3 font-semibold cursor-pointer select-none hover:text-brand-primary transition-colors"
-                  onClick={() => setTokenSortAsc((prev) => !prev)}
-                  title="Click to toggle token sorting (ascending / descending)"
+                  className="px-2 py-1 font-semibold"
+                  aria-sort={tokenSortAsc ? 'ascending' : 'descending'}
                 >
-                  <div className="inline-flex items-center gap-1.5">
-                    <span>#</span>
-                    <span className="text-xs">
-                      {tokenSortAsc ? '↑' : '↓'}
-                    </span>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTokenSortAsc((prev) => !prev)}
+                    aria-label="Sort by token"
+                    title="Sort by token"
+                    className={`h-8 px-2 inline-flex items-center gap-1.5 rounded-lg hover:text-brand-primary hover:bg-brand-surface transition-colors cursor-pointer ${FOCUS_RING}`}
+                  >
+                    # <span aria-hidden="true">{tokenSortAsc ? '↑' : '↓'}</span>
+                  </button>
                 </th>
                 <th className="px-4 py-3 font-semibold">Patient &amp; Guardian</th>
                 <th className="px-4 py-3 font-semibold">Date</th>
@@ -839,8 +832,8 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
             <tbody className="divide-y divide-brand-surface-subtle">
               {filteredVisits.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-content-secondary font-medium">
-                    No consultations found matching your current filter in this period.
+                  <td colSpan={6} className="py-12 text-center text-content-secondary">
+                    No consultations match in this period
                   </td>
                 </tr>
               ) : (
@@ -864,7 +857,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
                           ? `Open ${item.patientName}'s ${item.date} consultation in OPD`
                           : undefined
                       }
-                      className={`hover:bg-brand-surface transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+                      className={`hover:bg-brand-surface transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary ${
                         onOpenVisit ? 'cursor-pointer group' : ''
                       }`}
                     >

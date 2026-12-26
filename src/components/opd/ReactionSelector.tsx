@@ -28,7 +28,7 @@ export const ReactionSelector: React.FC<ReactionSelectorProps> = ({
 	const trackInset = `${50 / reactionCount}%`;
 
 	return (
-		<div className="py-2">
+		<div role="group" aria-label="Reaction to the last medicine" className="py-1">
 			<div className="relative grid" style={{ gridTemplateColumns: `repeat(${reactionCount}, minmax(0, 1fr))` }}>
 				{/* Continuous hairline track centered across the reaction nodes */}
 				<div
@@ -57,10 +57,10 @@ export const ReactionSelector: React.FC<ReactionSelectorProps> = ({
 							className="group relative z-10 flex flex-col items-center gap-2 px-1 cursor-pointer focus:outline-none"
 						>
 							<span
-								className={`flex h-10 w-10 items-center justify-center rounded-full border-2 transition-all duration-200 group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-focus-visible:ring-brand-primary/60 ${
+								className={`flex h-10 w-10 items-center justify-center rounded-full border-2 transition-colors duration-200 group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-focus-visible:ring-brand-primary ${
 									isSelected
-										? `${meta.nodeActiveClass} scale-110`
-										: "bg-white border-border-subtle text-content-secondary group-hover:border-brand-primary/50 group-hover:text-brand-primary group-hover:scale-105"
+										? meta.nodeActiveClass
+										: "bg-white border-border-subtle text-content-secondary group-hover:border-brand-primary group-hover:text-brand-primary"
 								}`}
 							>
 								<Icon className="h-4 w-4 shrink-0" />

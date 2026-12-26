@@ -99,7 +99,7 @@ export const PatientActions: React.FC<{ patient: Patient }> = ({ patient }) => {
                 setDeleteError(null);
                 setIsDeleteOpen(true);
               }}
-              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
+              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-reaction-aggravated hover:bg-reaction-aggravated-container transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-reaction-aggravated"
             >
               <Trash2 className="w-3.5 h-3.5 shrink-0" />
               Delete patient
@@ -122,7 +122,7 @@ export const PatientActions: React.FC<{ patient: Patient }> = ({ patient }) => {
         title="Delete this patient?"
         subtitle={`${patient.fullName} · ${patient.mrn}`}
         message="The patient and their consultation history will no longer appear anywhere in Nuskha."
-        confirmLabel={isDeleting ? 'Deleting...' : 'Delete Patient'}
+        confirmLabel={isDeleting ? 'Deleting…' : 'Delete Patient'}
         isBusy={isDeleting}
         error={deleteError}
       />

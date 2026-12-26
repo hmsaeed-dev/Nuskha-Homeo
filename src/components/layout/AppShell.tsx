@@ -56,7 +56,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   });
 
   return (
-    <div className="min-h-screen flex flex-col bg-brand-surface text-content-primary">
+    <div className="min-h-screen w-full max-w-[1600px] mx-auto flex flex-col text-content-primary">
       {/* Top Application Shell Header */}
       <Header
         onOpenNewPatient={isOpd ? undefined : startRegistration}

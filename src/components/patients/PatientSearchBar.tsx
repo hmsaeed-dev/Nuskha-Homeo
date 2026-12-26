@@ -2,6 +2,7 @@
 
 import React, { useId, useMemo, useState } from 'react';
 import { Search, UserRoundPlus } from 'lucide-react';
+import { Button, fieldClass } from '@/components/ui/Button';
 import { PatientSummary } from '@/types';
 
 const MAX_RESULTS = 8;
@@ -116,7 +117,7 @@ export const PatientSearchBar: React.FC<PatientSearchBarProps> = ({
           }}
           onKeyDown={handleKeyDown}
           placeholder="Search patient by name, phone or area"
-          className="w-full h-12 pl-12 pr-4 rounded-2xl bg-white border border-border-subtle text-base font-medium text-content-primary placeholder:text-content-secondary placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-brand-primary shadow-2xs"
+          className={`${fieldClass} h-12 pl-12 pr-4 rounded-2xl text-base font-medium`}
         />
 
         {showResults && (
@@ -182,16 +183,17 @@ export const PatientSearchBar: React.FC<PatientSearchBarProps> = ({
         )}
       </div>
 
-      <button
-        type="button"
+      <Button
+        variant="primary"
+        size="lg"
         onClick={onRegisterNew}
         data-opd-focusable
+        aria-label="New Patient"
         title="Register a new patient (F2)"
-        className="h-12 px-4 sm:px-5 shrink-0 inline-flex items-center gap-2 rounded-2xl bg-brand-primary text-white text-sm font-semibold shadow-sm active:scale-[0.98] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-primary"
       >
         <UserRoundPlus className="w-5 h-5" />
         <span className="hidden sm:inline">New Patient</span>
-      </button>
+      </Button>
     </div>
   );
 };

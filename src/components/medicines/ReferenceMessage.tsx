@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 
 /** Short line shown where there is nothing to list. */
 export const ReferenceEmpty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -13,14 +14,10 @@ export const ReferenceError: React.FC<{ message: string; onRetry: () => void }> 
   <div role="alert" className="flex flex-col items-center gap-3 px-3 py-8 text-center">
     <AlertTriangle className="w-6 h-6 text-reaction-aggravated" />
     <p className="text-sm text-content-secondary">{message}</p>
-    <button
-      type="button"
-      onClick={onRetry}
-      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-primary text-white text-xs font-bold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-primary"
-    >
-      <RefreshCw className="w-3.5 h-3.5" />
+    <Button variant="primary" onClick={onRetry}>
+      <RefreshCw className="w-4 h-4" />
       Retry
-    </button>
+    </Button>
   </div>
 );
 

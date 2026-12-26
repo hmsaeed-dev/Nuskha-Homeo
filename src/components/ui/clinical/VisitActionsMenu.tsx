@@ -115,7 +115,7 @@ export const VisitActionsMenu: React.FC<VisitActionsMenuProps> = ({
 						event.stopPropagation();
 					}
 				}}
-				className="p-1 rounded-md text-content-secondary hover:text-brand-primary hover:bg-brand-surface transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+				className="w-8 h-8 -mt-1 -mr-1 grid place-items-center rounded-lg text-content-secondary hover:text-brand-primary hover:bg-brand-surface transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
 			>
 				<MoreHorizontal className="w-4 h-4" />
 			</button>
@@ -182,7 +182,7 @@ export const VisitActionsMenu: React.FC<VisitActionsMenuProps> = ({
 										action.run();
 										setIsOpen(false);
 									}}
-									className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-content-primary hover:bg-brand-surface hover:text-brand-primary transition-colors cursor-pointer"
+									className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-content-primary hover:bg-brand-surface hover:text-brand-primary transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary"
 								>
 									<Icon className="w-3.5 h-3.5 shrink-0" />
 									{action.label}

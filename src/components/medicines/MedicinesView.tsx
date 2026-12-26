@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowLeft, Search, X } from 'lucide-react';
+import { fieldClass } from '@/components/ui/Button';
 import { BrandedLoader } from '@/components/ui/BrandedLoader';
 import { useMedicineSearch } from '@/hooks/useMedicineSearch';
 import { useReference } from '@/hooks/useReference';
@@ -292,7 +293,7 @@ const MedicineReference: React.FC<{ medicines: Medicine[] }> = ({ medicines }) =
                   openMedicine(shown.code, {}, false);
                 }
               }}
-              className="w-full h-12 pl-12 pr-12 rounded-2xl bg-white border border-border-subtle text-base font-medium text-content-primary placeholder:text-content-secondary placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-brand-primary shadow-2xs"
+              className={`${fieldClass} h-12 pl-12 pr-12 rounded-2xl text-base font-medium`}
             />
             {query && (
               <button

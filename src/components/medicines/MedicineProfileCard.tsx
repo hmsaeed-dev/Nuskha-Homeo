@@ -266,7 +266,7 @@ const PageContents: React.FC<{ sections: PageSection[] }> = ({ sections }) => {
                   behavior: prefersReducedMotion() ? 'auto' : 'smooth',
                 })
               }
-              className={`w-full text-left px-2.5 py-[3px] rounded-lg text-xs transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary ${
+              className={`w-full text-left px-2.5 py-1 rounded-lg text-xs transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary ${
                 current === id
                   ? 'bg-brand-primary-container text-brand-primary-dark font-bold'
                   : 'text-content-secondary font-medium hover:bg-brand-surface'

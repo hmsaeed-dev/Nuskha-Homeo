@@ -10,10 +10,10 @@ import { formatLastVisitLabel, getClinicDateString } from '@/lib/clinicDate';
 import {
   Modal,
   ModalBody,
-  ModalButton,
   ModalError,
   ModalFooter,
 } from '@/components/ui/modal';
+import { Button } from '@/components/ui/Button';
 import {
   EMPTY_PATIENT_FORM,
   findPatientFormProblem,
@@ -121,8 +121,8 @@ export const NewPatientDrawer: React.FC<NewPatientDrawerProps> = ({
             onChange={(updates) => setValues((prev) => ({ ...prev, ...updates }))}
             focusField={values.fullName ? 'relativeName' : 'fullName'}
           >
-            <div className="rounded-[20px] bg-[#e7f2e3] px-4 py-2.5 grid grid-cols-2 items-center">
-              <div className="flex flex-col items-center gap-1 border-r border-border-subtle">
+            <div className="rounded-xl bg-brand-primary-container px-4 py-2.5 grid grid-cols-2 items-center">
+              <div className="flex flex-col items-center gap-1 border-r border-brand-primary/25">
                 <span className="text-sm font-semibold">Today&#39;s Token</span>
                 <span className="font-mono text-2xl font-bold leading-none text-brand-primary-dark">
                   #{String(nextDailyToken).padStart(2, '0')}
@@ -138,7 +138,7 @@ export const NewPatientDrawer: React.FC<NewPatientDrawerProps> = ({
                   min="0"
                   value={fee}
                   onChange={(e) => setFeeOverride(Number(e.target.value))}
-                  className="w-full min-w-0 rounded-lg bg-white/70 text-center font-mono text-xl font-bold leading-tight focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  className="w-full min-w-0 h-8 rounded-lg bg-white border border-border-field text-center font-mono text-lg font-bold focus:outline-none focus:ring-2 focus:ring-brand-primary"
                 />
               </div>
             </div>
@@ -146,13 +146,13 @@ export const NewPatientDrawer: React.FC<NewPatientDrawerProps> = ({
           {submitError && <ModalError>{submitError}</ModalError>}
         </ModalBody>
         <ModalFooter>
-          <ModalButton disabled={isSubmitting} onClick={onClose}>
+          <Button disabled={isSubmitting} onClick={onClose}>
             Cancel
-          </ModalButton>
-          <ModalButton type="submit" variant="primary" disabled={isSubmitting}>
-            {isSubmitting ? 'Registering...' : 'Register & Open OPD'}
+          </Button>
+          <Button type="submit" variant="primary" disabled={isSubmitting}>
+            {isSubmitting ? 'Registering…' : 'Register & Open OPD'}
             {!isSubmitting && <ArrowRight className="w-4 h-4" />}
-          </ModalButton>
+          </Button>
         </ModalFooter>
       </form>
     </Modal>
