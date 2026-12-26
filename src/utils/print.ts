@@ -7,6 +7,13 @@ import { PRODUCT } from '../../desktop/product';
 
 const PRINT_ROOT_ID = 'nuskha-print-root';
 
+declare global {
+  interface Window {
+    /** Only in the installed app. See desktop/preload.ts. */
+    nuskhaDesktop?: { printPreview?: (title: string) => Promise<void> };
+  }
+}
+
 /** A first visit has no outcome to report. */
 function getOutcome(visit: PastVisit): string | null {
   return visit.reaction === 'First Visit' ? null : getReactionMeta(visit.reaction).label;
@@ -155,6 +162,18 @@ async function printContent(html: string, pageLabel: string, labelFrom: 1 | 2 = 
   ]);
   // Another print was started while this one was loading.
   if (!root.isConnected) return;
+
+  // The installed app has no preview of its own, so it opens ours.
+  const printPreview = window.nuskhaDesktop?.printPreview;
+  if (printPreview) {
+    try {
+      await printPreview(pageLabel);
+      root.remove();
+      return;
+    } catch (error) {
+      console.error('Print preview failed, using the Windows dialog:', error);
+    }
+  }
 
   // Only when printing ends: the print dialog may stay open for a long time.
   window.addEventListener('afterprint', () => root.remove(), { once: true });

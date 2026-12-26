@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Print</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { height: 100vh; margin: 0; display: flex; flex-direction: column; background: #f3f7f4; color: #172721; font: 14px "Segoe UI", system-ui, sans-serif; }
+    form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 14px 18px; background: #fff; border-bottom: 1px solid #dce6e0; }
+    label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: #52635a; }
+    select, input, button { height: 38px; border: 1px solid #b9cbc1; border-radius: 9px; background: #fff; color: #172721; font: inherit; font-size: 14px; padding: 0 10px; }
+    #printer { width: 250px; }
+    #copies { width: 72px; }
+    .actions { display: flex; gap: 8px; margin-left: auto; }
+    button { padding: 0 16px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #edf5f0; }
+    button[type="submit"] { border-color: #075747; background: #075747; color: #fff; }
+    button[type="submit"]:hover { background: #063f35; }
+    button:disabled { opacity: .55; cursor: default; }
+    :focus-visible { outline: 2px solid #075747; outline-offset: 2px; }
+    #message { margin: 0; padding: 10px 18px; background: #fff1f1; color: #a73546; }
+    #message.done { background: #edf8f1; color: #176b50; }
+    #message[hidden] { display: none; }
+    iframe { flex: 1; width: 100%; border: 0; }
+  </style>
+</head>
+<body>
+  <form id="form">
+    <label>Printer <select id="printer"><option value="">Default printer</option></select></label>
+    <label>Paper
+      <select id="paper"><option>A4</option><option>A5</option><option>Letter</option></select>
+    </label>
+    <label>Copies <input id="copies" type="number" min="1" max="99" value="1" required /></label>
+    <div class="actions">
+      <button type="button" id="cancel">Cancel</button>
+      <button type="button" id="save" disabled>Save as PDF</button>
+      <button type="submit" id="print" disabled autofocus>Print</button>
+    </div>
+  </form>
+  <p id="message" role="status" hidden></p>
+  <iframe id="pages" title="Pages to print"></iframe>
+  <script>
+    const api = window.printPreview;
+    const el = Object.fromEntries([...document.querySelectorAll('[id]')].map((node) => [node.id, node]));
+    let pdfUrl = null;
+    let latest = 0;
+
+    function show(text, done = false) {
+      el.message.textContent = text;
+      el.message.className = done ? 'done' : '';
+      el.message.hidden = !text;
+    }
+    function setBusy(busy) {
+      for (const node of [el.print, el.save, el.paper]) node.disabled = busy;
+    }
+
+    async function render() {
+      const turn = ++latest;
+      setBusy(true);
+      try {
+        const pdf = await api.render(el.paper.value);
+        if (turn !== latest) return;
+        if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+        pdfUrl = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+        el.pages.src = `${pdfUrl}#toolbar=0&navpanes=0`;
+        show('');
+      } catch {
+        show('The preview could not be made. Close this window and try again.');
+        return;
+      }
+      setBusy(false);
+      el.print.focus();
+    }
+
+    async function run(action, failure, success) {
+      setBusy(true);
+      show('');
+      try {
+        const { ok, error } = await action();
+        if (ok && success) show(success, true);
+        else if (error && !/cancel/i.test(error)) show(`${failure} (${error})`);
+      } catch {
+        show(failure);
+      }
+      setBusy(false);
+    }
+
+    el.paper.value = localStorage.getItem('paper') || 'A4';
+    if (!el.paper.value) el.paper.value = 'A4';
+    el.paper.addEventListener('change', () => {
+      localStorage.setItem('paper', el.paper.value);
+      void render();
+    });
+    el.printer.addEventListener('change', () => localStorage.setItem('printer', el.printer.value));
+    el.cancel.addEventListener('click', () => window.close());
+    window.addEventListener('keydown', (event) => { if (event.key === 'Escape') window.close(); });
+    el.save.addEventListener('click', () =>
+      run(() => api.save(el.paper.value), 'The PDF could not be saved.', 'PDF saved.'));
+    el.form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      void run(
+        () => api.print({ paper: el.paper.value, printer: el.printer.value, copies: el.copies.valueAsNumber }),
+        'It could not be printed. Check that the printer is on and connected.');
+    });
+
+    api.getPrinters().then((printers) => {
+      for (const { name, label } of printers) el.printer.add(new Option(label, name));
+      const last = localStorage.getItem('printer');
+      if (printers.some(({ name }) => name === last)) el.printer.value = last;
+    }).catch(() => {});
+    void render();
+  </script>
+</body>
+</html>

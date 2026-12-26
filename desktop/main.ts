@@ -31,6 +31,7 @@ import {
   runDailyBackup,
   saveBackupPreferences,
 } from './dailyBackup';
+import { registerPrintPreview } from './printPreview';
 import { PRODUCT } from './product';
 
 let mainWindow: BrowserWindow | null = null;
@@ -791,6 +792,8 @@ function createTray(): void {
 }
 
 function registerIpcHandlers(): void {
+  registerPrintPreview(() => mainWindow);
+
   ipcMain.handle('nuskha:get-setup-state', () => {
     const { configPath, backupDir } = getAppDataPaths();
     const saved =

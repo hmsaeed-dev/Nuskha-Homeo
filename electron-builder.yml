@@ -8,6 +8,7 @@ asar: true
 files:
   - desktop/dist/**/*
   - desktop/setup.html
+  - desktop/print-preview.html
   - desktop/icon.ico
   - package.json
   - "!src/**"
