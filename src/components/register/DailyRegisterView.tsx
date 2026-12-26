@@ -9,7 +9,6 @@ import {
   TrendingUp,
   Droplet,
   Pill,
-  Clock,
   Award,
   CircleDollarSign,
   Users,
@@ -172,6 +171,9 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
   const handleResetToToday = () => {
     setSelectedDate(new Date());
   };
+
+  const isCurrentPeriod =
+    getPeriod(timeHorizon, selectedDate).from === getPeriod(timeHorizon, new Date()).from;
 
   // Compute Period Label
   const periodLabel = useMemo(() => {
@@ -428,81 +430,64 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
 
   return (
     <div className="flex flex-col gap-6">
-      {/* ========================================================= */}
-      {/* TOP HEADER: TITLE, TIME HORIZON TABS & DATE CONTROLS       */}
-      {/* ========================================================= */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-xs">
-        {/* Left: Title & Subtitle */}
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-3">
-            <h1 className="font-display text-2xl font-bold tracking-tight text-content-primary">
-              Practice Analytics
-            </h1>
-            <span className="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full bg-brand-primary-container text-brand-primary-dark font-semibold">
-              <span className="w-1.5 h-1.5 rounded-full bg-brand-accent" />
-              Live
-            </span>
-          </div>
-          <p className="text-sm text-content-secondary">
-            Patients, outcomes and fees at {clinicConfig.name}
-          </p>
+      {/* Period: the same switch as the Medicines tab, with the dates beside it. */}
+      <div className="flex flex-col sm:flex-row sm:justify-between gap-3">
+        <h1 className="sr-only">Analytics</h1>
+        <div
+          role="group"
+          aria-label="Period"
+          className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-brand-surface-subtle border border-border-subtle"
+        >
+          {(['daily', 'weekly', 'monthly', 'yearly'] as TimeHorizon[]).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setTimeHorizon(tab)}
+              aria-pressed={timeHorizon === tab}
+              className={`h-10 px-2 sm:px-5 rounded-xl text-sm font-bold capitalize transition-colors cursor-pointer ${FOCUS_RING} ${
+                timeHorizon === tab
+                  ? 'bg-brand-primary text-white shadow-xs'
+                  : 'text-content-secondary hover:bg-white/70'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
         </div>
 
-        {/* Right: Time Horizon Switcher & Period Controls */}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Horizon Tabs (Daily · Weekly · Monthly · Yearly) */}
-          <div className="inline-flex items-center p-1 rounded-xl bg-brand-surface text-xs">
-            {(['daily', 'weekly', 'monthly', 'yearly'] as TimeHorizon[]).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setTimeHorizon(tab)}
-                aria-pressed={timeHorizon === tab}
-                className={`px-3.5 py-2 rounded-lg capitalize font-semibold transition-colors cursor-pointer ${FOCUS_RING} ${
-                  timeHorizon === tab
-                    ? 'bg-brand-primary text-white'
-                    : 'text-content-secondary hover:text-content-primary hover:bg-white'
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
-
-          {/* Period Navigator */}
-          <div className="flex items-center gap-1 bg-brand-surface rounded-xl p-1">
+        <div className="flex items-center gap-1 p-1 rounded-2xl bg-white border border-border-subtle">
+          {!isCurrentPeriod && (
             <button
               type="button"
-              onClick={() => handleNavigatePeriod(-1)}
-              className={`p-2 rounded-lg text-brand-primary hover:bg-white transition-colors cursor-pointer ${FOCUS_RING}`}
-              title="Previous Period"
+              onClick={handleResetToToday}
+              className={`h-10 px-3 rounded-xl text-sm font-bold text-brand-primary hover:bg-brand-surface transition-colors cursor-pointer ${FOCUS_RING}`}
             >
-              <ChevronLeft className="w-4 h-4" />
+              Today
             </button>
-
-            <span className="px-2 text-xs font-semibold tabular-nums text-content-primary min-w-[136px] text-center">
-              {periodLabel}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => handleNavigatePeriod(1)}
-              className={`p-2 rounded-lg text-brand-primary hover:bg-white transition-colors cursor-pointer ${FOCUS_RING}`}
-              title="Next Period"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Jump to Today Button */}
+          )}
           <button
             type="button"
-            onClick={handleResetToToday}
-            aria-label="Reset to today"
-            className={`p-3 rounded-xl bg-brand-surface hover:bg-brand-primary-container text-brand-primary transition-colors cursor-pointer ${FOCUS_RING}`}
-            title="Reset to Today"
+            onClick={() => handleNavigatePeriod(-1)}
+            aria-label="Previous period"
+            title="Previous period"
+            className={`w-10 h-10 grid place-items-center rounded-xl text-brand-primary hover:bg-brand-surface transition-colors cursor-pointer ${FOCUS_RING}`}
           >
-            <Clock className="w-4 h-4" />
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <span
+            aria-live="polite"
+            className="flex-1 sm:min-w-44 text-center text-sm font-semibold tabular-nums text-content-primary"
+          >
+            {periodLabel}
+          </span>
+          <button
+            type="button"
+            onClick={() => handleNavigatePeriod(1)}
+            aria-label="Next period"
+            title="Next period"
+            className={`w-10 h-10 grid place-items-center rounded-xl text-brand-primary hover:bg-brand-surface transition-colors cursor-pointer ${FOCUS_RING}`}
+          >
+            <ChevronRight className="w-5 h-5" />
           </button>
         </div>
       </div>
