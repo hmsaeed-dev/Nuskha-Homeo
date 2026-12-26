@@ -63,7 +63,7 @@ mindmap
         settings.service.ts (clinic settings SQL operations)
         remedy.service.ts (remedy list, and linking prescriptions to it by name)
         medicine.service.ts (read-only queries on the reference books)
-        books.ts (reads the books once and keeps them in memory for searching)
+        books.ts (reads the books in small parts and keeps them in memory for searching)
         migrate.service.ts (transactional local-data import)
       db/ (MS SQL Server access and schema lifecycle)
         pool.ts (shared SQL Server connection pool)
