@@ -47,8 +47,8 @@ export const CourseDurationSelector: React.FC<CourseDurationSelectorProps> = ({
           style={{ left: trackInset, right: trackInset }}
         >
           <div
-            className="h-full bg-brand-primary transition-all duration-300 ease-out"
-            style={{ width: `${progressPercent}%` }}
+            className="h-full bg-brand-primary w-full origin-left transition-transform duration-(--motion-component) motion-reduce:transition-none"
+            style={{ transform: `scaleX(${progressPercent / 100})` }}
           />
         </div>
 
@@ -69,7 +69,7 @@ export const CourseDurationSelector: React.FC<CourseDurationSelectorProps> = ({
                 className="group flex flex-col items-center gap-2 px-1 cursor-pointer focus:outline-none select-none"
               >
                 <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-full border-2 transition-colors duration-200 group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-focus-visible:ring-brand-primary ${
+                  className={`flex h-10 w-10 items-center justify-center rounded-full border-2 press group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-focus-visible:ring-brand-primary ${
                     isSelected
                       ? "bg-brand-primary border-brand-primary text-white ring-4 ring-brand-primary/20"
                       : "bg-white border-border-subtle text-content-secondary group-hover:border-brand-primary group-hover:text-brand-primary"

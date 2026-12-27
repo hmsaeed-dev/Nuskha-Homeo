@@ -14,6 +14,7 @@ import {
   ModalFooter,
 } from '@/components/ui/modal';
 import { Button } from '@/components/ui/Button';
+import { StatefulButton } from '@/components/ui/StatefulButton';
 import { AmountInput } from '@/components/ui/AmountInput';
 import {
   EMPTY_PATIENT_FORM,
@@ -148,10 +149,15 @@ export const NewPatientDrawer: React.FC<NewPatientDrawerProps> = ({
           <Button disabled={isSubmitting} onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={isSubmitting}>
-            {isSubmitting ? 'Registering…' : 'Register & Open OPD'}
-            {!isSubmitting && <ArrowRight className="w-4 h-4" />}
-          </Button>
+          <StatefulButton
+            type="submit"
+            variant="primary"
+            status={isSubmitting ? 'loading' : 'idle'}
+            loadingLabel="Registering…"
+          >
+            Register &amp; Open OPD
+            <ArrowRight className="w-4 h-4" />
+          </StatefulButton>
         </ModalFooter>
       </form>
     </Modal>

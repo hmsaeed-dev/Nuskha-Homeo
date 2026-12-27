@@ -113,8 +113,10 @@ export const Modal: React.FC<ModalProps> = ({
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) requestClose();
       }}
+      data-visible={isVisible}
+      // On its way out it no longer covers the page for the mouse.
       className={`modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 sm:p-6 ${
-        isVisible ? 'opacity-100' : 'opacity-0'
+        isVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
       }`}
     >
       <div
@@ -124,7 +126,7 @@ export const Modal: React.FC<ModalProps> = ({
         aria-labelledby={`${id}-title`}
         tabIndex={-1}
         className={`modal-surface w-full ${SIZE_CLASS[size]} max-h-full bg-white text-content-primary rounded-2xl shadow-2xl border border-border-subtle flex flex-col overflow-hidden focus:outline-none ${
-          isVisible ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+          isVisible ? 'opacity-100 scale-100' : 'opacity-0 scale-[0.97]'
         } ${className}`}
       >
         <header className="shrink-0 px-5 sm:px-8 py-5 flex items-center gap-4 border-b border-border-subtle">
@@ -153,7 +155,7 @@ export const Modal: React.FC<ModalProps> = ({
             disabled={isBusy}
             title="Close (Esc)"
             aria-label="Close"
-            className="self-start p-2 -mr-2 rounded-lg text-brand-primary-dark hover:bg-brand-surface-subtle transition-colors cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+            className="self-start p-2 -mr-2 rounded-lg text-brand-primary-dark hover:bg-brand-surface-subtle press cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
           >
             <X className="w-6 h-6" strokeWidth={1.8} />
           </button>

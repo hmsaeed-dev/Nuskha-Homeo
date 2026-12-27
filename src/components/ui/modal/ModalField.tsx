@@ -63,7 +63,7 @@ export function ModalChoice<T extends string>({
             type="button"
             aria-pressed={value === optionValue}
             onClick={() => onChange(optionValue)}
-            className={`h-16 rounded-xl border flex flex-col items-center justify-center gap-1 text-sm font-semibold transition-colors cursor-pointer ${FOCUS_RING} ${
+            className={`h-16 rounded-xl border flex flex-col items-center justify-center gap-1 text-sm font-semibold press cursor-pointer ${FOCUS_RING} ${
               value === optionValue
                 ? 'bg-brand-primary text-white border-brand-primary'
                 : 'bg-white text-content-primary border-border-field hover:bg-brand-surface'

@@ -37,7 +37,7 @@ export const Button: React.FC<ButtonProps> = ({
 }) => (
   <button
     type={type}
-    className={`shrink-0 inline-flex items-center justify-center font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${FOCUS_RING} ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`}
+    className={`shrink-0 inline-flex items-center justify-center font-semibold press cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${FOCUS_RING} ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`}
     {...props}
   />
 );

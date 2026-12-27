@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useCallback, useState, useRef } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { RotateCcw, Plus, CheckCircle2, Printer, Trash2 } from 'lucide-react';
 import { Button, fieldClass } from '@/components/ui/Button';
 import { AmountInput } from '@/components/ui/AmountInput';
@@ -14,6 +15,9 @@ import { useConsultationForm } from '@/hooks/useConsultationForm';
 import { useRemedies } from '@/hooks/useRemedies';
 import { ConfirmDialog } from '@/components/ui/modal';
 import { FEE_STATUSES, FOLLOW_UP_REACTIONS } from '@/constants/vocab';
+import { Collapse } from '@/components/motion';
+import { StatefulButton } from '@/components/ui/StatefulButton';
+import { useActionStatus } from '@/hooks/useActionStatus';
 import { isDialogOpen } from '@/utils/dialog';
 import { ReactionSelector } from './ReactionSelector';
 import { PrescriptionRow } from './PrescriptionRow';
@@ -34,6 +38,10 @@ function findProblem(input: {
   return null;
 }
 
+/** The name field of a row. A row just removed is still closing, and is skipped. */
+const remedyFieldSelector = (index: number) =>
+  `[data-present] [data-prescription-index="${index}"][data-prescription-field="remedy"]`;
+
 interface ConsultationComposerProps {
   patient: Patient;
   onSaveConsultation: (consultationData: {
@@ -53,7 +61,7 @@ export const ConsultationComposer: React.FC<ConsultationComposerProps> = ({
 }) => {
   const { clinicConfig, audioChimeEnabled, singleKeyShortcutsEnabled } = useSettingsContext();
   const { remedies, hasFailed: isRemedyListUnavailable } = useRemedies();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { status: saveStatus, start, succeed, fail } = useActionStatus();
   const [saveError, setSaveError] = useState<{
     message: string;
     /** What the form held when it was refused. The message goes once that changes. */
@@ -129,7 +137,7 @@ export const ConsultationComposer: React.FC<ConsultationComposerProps> = ({
     }
 
     inFlightRef.current = true;
-    setIsSubmitting(true);
+    start();
     setSaveError(null);
 
     try {
@@ -146,15 +154,16 @@ export const ConsultationComposer: React.FC<ConsultationComposerProps> = ({
       resetForm();
       setIsRestored(false);
       setSavedVisit(visit ?? null);
+      succeed();
       playUiCue('save', audioChimeEnabled);
     } catch (err) {
+      fail();
       setSaveError({
         message: err instanceof Error ? err.message : 'Failed to save consultation.',
       });
       playUiCue('error', audioChimeEnabled);
     } finally {
       inFlightRef.current = false;
-      setIsSubmitting(false);
     }
   }, [
     onSaveConsultation,
@@ -167,6 +176,9 @@ export const ConsultationComposer: React.FC<ConsultationComposerProps> = ({
     feeStatus,
     resetForm,
     getIdempotencyKey,
+    start,
+    succeed,
+    fail,
   ]);
 
   const handleAddRemedyWithFocus = useCallback(() => {
@@ -175,7 +187,7 @@ export const ConsultationComposer: React.FC<ConsultationComposerProps> = ({
     requestAnimationFrame(() => {
       document
         .querySelector<HTMLElement>(
-          `[data-prescription-index="${nextIndex}"][data-prescription-field="remedy"]`
+          remedyFieldSelector(nextIndex)
         )
         ?.focus();
     });
@@ -189,7 +201,7 @@ export const ConsultationComposer: React.FC<ConsultationComposerProps> = ({
         if (nextIndex >= 0) {
           document
             .querySelector<HTMLElement>(
-              `[data-prescription-index="${nextIndex}"][data-prescription-field="remedy"]`
+              remedyFieldSelector(nextIndex)
             )
             ?.focus();
         } else {
@@ -274,46 +286,52 @@ export const ConsultationComposer: React.FC<ConsultationComposerProps> = ({
       className="rounded-2xl bg-white p-5 sm:p-6 shadow-xs flex flex-col gap-5 sm:gap-6 focus:outline-none"
     >
       {/* Top Consultation Header */}
-      <div className="flex items-center justify-between gap-2 pb-1">
-        <div className="flex flex-col">
-          <h2 className="font-display text-xl font-bold text-content-primary">
-            Consultation
-          </h2>
-          <span className="text-sm font-bold text-brand-primary">
-            {isFirstVisit
-              ? 'First visit'
-              : `Visit ${openVisit ? patient.totalVisits : patient.totalVisits + 1}`}
-          </span>
+      <div>
+        <div className="flex items-center justify-between gap-2 pb-1">
+          <div className="flex flex-col">
+            <h2 className="font-display text-xl font-bold text-content-primary">
+              Consultation
+            </h2>
+            <span className="text-sm font-bold text-brand-primary">
+              {isFirstVisit
+                ? 'First visit'
+                : `Visit ${openVisit ? patient.totalVisits : patient.totalVisits + 1}`}
+            </span>
+          </div>
+
+          {/* Repeat Last Button */}
+          {canRepeat && (
+            <Button
+              variant="quiet"
+              size="sm"
+              className="-mr-3.5"
+              onClick={handleRepeatLastRx}
+              data-opd-focusable
+              title="Copy the last visit's medicines (Alt+R)"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Repeat last
+            </Button>
+          )}
         </div>
 
-        {/* Repeat Last Button */}
-        {canRepeat && (
-          <Button
-            variant="quiet"
-            size="sm"
-            className="-mr-3.5"
-            onClick={handleRepeatLastRx}
-            data-opd-focusable
-            title="Copy the last visit's medicines (Alt+R)"
-          >
-            <RotateCcw className="w-4 h-4" />
-            Repeat last
-          </Button>
-        )}
+        <AnimatePresence initial={false}>
+          {isRestored && hasContent && (
+            <Collapse key="restored" className="pt-5">
+              <Notice
+                tone="warning"
+                action={
+                  <Button size="sm" onClick={() => setIsDiscardOpen(true)} data-opd-focusable>
+                    Discard
+                  </Button>
+                }
+              >
+                Continuing an unfinished consultation
+              </Notice>
+            </Collapse>
+          )}
+        </AnimatePresence>
       </div>
-
-      {isRestored && hasContent && (
-        <Notice
-          tone="warning"
-          action={
-            <Button size="sm" onClick={() => setIsDiscardOpen(true)} data-opd-focusable>
-              Discard
-            </Button>
-          }
-        >
-          Continuing an unfinished consultation
-        </Notice>
-      )}
 
       {/* 1. Reaction to the previous remedy (keys 1-3). A first visit has none. */}
       {!isFirstVisit && (
@@ -359,21 +377,25 @@ export const ConsultationComposer: React.FC<ConsultationComposerProps> = ({
           </Button>
         </div>
 
-        <div className="flex flex-col gap-3">
-          {prescriptions.map((prescriptionItem, idx) => (
-            <PrescriptionRow
-              key={prescriptionItem.id}
-              index={idx}
-              prescription={prescriptionItem}
-              remedies={remedies}
-              isRemedyListUnavailable={isRemedyListUnavailable}
-              isSearchActive={activeRemedySearchIndex === idx}
-              onOpenSearch={() => setActiveRemedySearchIndex(idx)}
-              onCloseSearch={() => setActiveRemedySearchIndex(null)}
-              onUpdateField={(field, value) => handleUpdateRemedy(idx, field, value)}
-              onRemove={() => handleRemoveRemedyWithFocus(idx)}
-            />
-          ))}
+        {/* Each row carries its own space below, so it closes along with the row. */}
+        <div className="-mb-3">
+          <AnimatePresence initial={false}>
+            {prescriptions.map((prescriptionItem, idx) => (
+              <Collapse key={prescriptionItem.id} className="pb-3">
+                <PrescriptionRow
+                  index={idx}
+                  prescription={prescriptionItem}
+                  remedies={remedies}
+                  isRemedyListUnavailable={isRemedyListUnavailable}
+                  isSearchActive={activeRemedySearchIndex === idx}
+                  onOpenSearch={() => setActiveRemedySearchIndex(idx)}
+                  onCloseSearch={() => setActiveRemedySearchIndex(null)}
+                  onUpdateField={(field, value) => handleUpdateRemedy(idx, field, value)}
+                  onRemove={() => handleRemoveRemedyWithFocus(idx)}
+                />
+              </Collapse>
+            ))}
+          </AnimatePresence>
         </div>
       </div>
 
@@ -410,7 +432,7 @@ export const ConsultationComposer: React.FC<ConsultationComposerProps> = ({
                   aria-pressed={isSelected}
                   onClick={() => setFeeStatus(status.value)}
                   data-opd-focusable
-                  className={`h-9 rounded-lg text-xs font-bold transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+                  className={`h-9 rounded-lg text-xs font-bold press cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
                     isSelected
                       ? status.badgeClass
                       : 'border border-transparent text-content-secondary hover:bg-white'
@@ -425,40 +447,51 @@ export const ConsultationComposer: React.FC<ConsultationComposerProps> = ({
       </div>
 
       {/* 5. Save */}
-      <div className="flex flex-col gap-3">
-        {visibleError && <Notice tone="error">{visibleError}</Notice>}
-        {/* Stays until the next consultation is started, so there is time to print. */}
-        {savedVisit && !visibleError && !hasContent && (
-          <Notice
-            tone="success"
-            action={
-              savedVisit.prescriptions.length > 0 && (
-                <Button
-                  size="sm"
-                  onClick={() => printPrescription(patient, savedVisit, clinicConfig)}
-                  data-opd-focusable
-                >
-                  <Printer className="w-4 h-4" />
-                  Print prescription
-                </Button>
-              )
-            }
-          >
-            Consultation saved for {patient.fullName}.
-          </Notice>
-        )}
-        <Button
+      <div>
+        <AnimatePresence initial={false}>
+          {visibleError && (
+            <Collapse key="error" className="pb-3">
+              <Notice tone="error">{visibleError}</Notice>
+            </Collapse>
+          )}
+          {/* Stays until the next consultation is started, so there is time to print. */}
+          {savedVisit && !visibleError && !hasContent && (
+            <Collapse key="saved" className="pb-3">
+              <Notice
+                tone="success"
+                action={
+                  savedVisit.prescriptions.length > 0 && (
+                    <Button
+                      size="sm"
+                      onClick={() => printPrescription(patient, savedVisit, clinicConfig)}
+                      data-opd-focusable
+                    >
+                      <Printer className="w-4 h-4" />
+                      Print prescription
+                    </Button>
+                  )
+                }
+              >
+                Consultation saved for {patient.fullName}.
+              </Notice>
+            </Collapse>
+          )}
+        </AnimatePresence>
+        <StatefulButton
           variant="primary"
           size="lg"
-          disabled={isSubmitting}
+          status={saveStatus}
+          loadingLabel="Saving…"
+          successLabel="Saved"
+          errorLabel="Not saved"
           onClick={() => void handleSave()}
           data-opd-focusable
-          className="w-full"
+          className="w-full [--press-scale:0.99]"
           title="Save and go to the next patient (Ctrl+Enter)"
         >
-          {isSubmitting ? 'Saving…' : 'Save'}
+          Save
           <CheckCircle2 className="w-5 h-5" />
-        </Button>
+        </StatefulButton>
       </div>
 
       <ConfirmDialog

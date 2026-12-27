@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowLeft, Search, X } from 'lucide-react';
 import { fieldClass } from '@/components/ui/Button';
+import { ActiveIndicator, INDICATOR_HOST, IndicatorGroup } from '@/components/motion';
 import { BrandedLoader } from '@/components/ui/BrandedLoader';
 import { useMedicineSearch } from '@/hooks/useMedicineSearch';
 import { useReference } from '@/hooks/useReference';
@@ -248,7 +249,7 @@ const MedicineReference: React.FC<{ medicines: Medicine[] }> = ({ medicines }) =
       <div className="flex flex-col gap-5">
         {/* In front of the strip that the medicine's header keeps above itself while scrolling. */}
         <div className="relative z-20 flex flex-col sm:flex-row gap-3">
-          <div
+          <IndicatorGroup
             role="group"
             aria-label="Look up by"
             className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-brand-surface-subtle border border-border-subtle"
@@ -259,16 +260,19 @@ const MedicineReference: React.FC<{ medicines: Medicine[] }> = ({ medicines }) =
                 type="button"
                 aria-pressed={page.book === id}
                 onClick={() => change({ book: id })}
-                className={`h-10 px-5 rounded-xl text-sm font-bold transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+                className={`h-10 px-5 rounded-xl text-sm font-bold press cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${INDICATOR_HOST} ${
                   page.book === id
-                    ? 'bg-brand-primary text-white shadow-xs'
+                    ? 'text-white'
                     : 'text-content-secondary hover:bg-white/70'
                 }`}
               >
+                {page.book === id && (
+                  <ActiveIndicator className="bg-brand-primary shadow-xs" />
+                )}
                 {label}
               </button>
             ))}
-          </div>
+          </IndicatorGroup>
           <div className="relative flex-1 min-w-0">
             <Search className="w-5 h-5 text-brand-primary absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -304,7 +308,7 @@ const MedicineReference: React.FC<{ medicines: Medicine[] }> = ({ medicines }) =
                   setQuery('');
                   searchRef.current?.focus();
                 }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 grid place-items-center rounded-lg text-content-secondary hover:bg-brand-surface transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 grid place-items-center rounded-lg text-content-secondary hover:bg-brand-surface press cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -316,7 +320,7 @@ const MedicineReference: React.FC<{ medicines: Medicine[] }> = ({ medicines }) =
           <button
             type="button"
             onClick={goBack}
-            className="relative z-20 self-start -my-1.5 px-2 py-1 rounded-lg inline-flex items-center gap-1.5 text-sm font-semibold text-brand-primary hover:bg-brand-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+            className="content-enter relative z-20 self-start -my-1.5 px-2 py-1 rounded-lg inline-flex items-center gap-1.5 text-sm font-semibold text-brand-primary hover:bg-brand-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to {trail[trail.length - 1].title}

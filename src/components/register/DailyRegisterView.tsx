@@ -24,13 +24,27 @@ import { formatCurrency, formatDate } from '@/utils/formatters';
 import { downloadCsv } from '@/utils/csv';
 import { useVisits, VisitRange } from '@/hooks/useVisits';
 import { ReferenceError } from '@/components/medicines/ReferenceMessage';
-import { BrandedLoader } from '@/components/ui/BrandedLoader';
+import {
+  ActiveIndicator,
+  INDICATOR_HOST,
+  IndicatorGroup,
+  RollingNumber,
+  StaggerItem,
+} from '@/components/motion';
+import { RegisterSkeleton } from './RegisterSkeleton';
 
 type TimeHorizon = 'daily' | 'weekly' | 'monthly' | 'yearly';
 type OutcomeFilter = 'all' | 'dues' | ReactionType;
 
 interface DailyRegisterViewProps {
   onOpenVisit?: (patientId: string, visitId: string) => void;
+}
+
+/** One period's visits, with the period they belong to. */
+interface Report {
+  visits: RegisterVisit[];
+  horizon: TimeHorizon;
+  date: Date;
 }
 
 interface EnrichedVisit extends RegisterVisit {
@@ -70,6 +84,33 @@ const OUTCOME_COLORS: Record<ReactionType, string> = {
   'First Visit': 'var(--chart-neutral)',
 };
 
+/** How a period is named on screen. */
+function getPeriodLabel(horizon: TimeHorizon, date: Date): string {
+  if (horizon === 'daily') {
+    const isToday = date.toDateString() === new Date().toDateString();
+    return isToday ? `Today · ${formatDate(date)}` : formatDate(date);
+  }
+  if (horizon === 'weekly') {
+    const daysSinceMonday = (date.getDay() + 6) % 7;
+    const monday = new Date(date);
+    monday.setDate(date.getDate() - daysSinceMonday);
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    const from = monday.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const to = sunday.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    return `${from} – ${to}`;
+  }
+  if (horizon === 'monthly') {
+    return date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  }
+  return `Year ${date.getFullYear()}`;
+}
+
+/** The marker behind the chosen filter. */
+const FilterMarker: React.FC = () => (
+  <ActiveIndicator className="bg-brand-primary" />
+);
+
 const COHORTS = [
   { key: 'male', label: 'Men', color: 'var(--chart-1)' },
   { key: 'female', label: 'Women', color: 'var(--chart-2)' },
@@ -79,26 +120,45 @@ const COHORTS = [
 
 const DONUT_RADIUS = 38;
 
+/** Above this many visits in the period, filtering swaps the rows at once. */
+const MAX_ANIMATED_VISITS = 100;
+
 const countOf = (count: number, singular: string) =>
   `${count.toLocaleString('en-US')} ${count === 1 ? singular : `${singular}s`}`;
 
+/** Tallest a column can be, h-53: the h-60 chart, less room for its number. */
+const COLUMN_HEIGHT = 212;
+const COLUMN_MIN_HEIGHT = 4;
+
+const CHART_TRANSITION =
+  'duration-(--motion-chart) ease-enter motion-reduce:transition-none';
+
 const filterPillClass = (isActive: boolean) =>
-  `h-9 px-3 rounded-xl text-xs font-semibold tabular-nums transition-colors cursor-pointer ${FOCUS_RING} ${
+  `h-9 px-3 rounded-xl text-xs font-semibold tabular-nums press cursor-pointer ${INDICATOR_HOST} ${FOCUS_RING} ${
     isActive
-      ? 'bg-brand-primary text-white'
+      ? 'text-white'
       : 'text-content-secondary hover:bg-brand-surface hover:text-content-primary'
   }`;
 
 interface KpiCardProps {
   label: string;
-  value: string;
+  /** A number counts to its new value; anything else is shown as it is. */
+  value: string | number;
+  format?: (value: number) => string;
   note: string;
   icon: LucideIcon;
   /** The one dark card that leads the row, matching the OPD patient banner. */
   isLead?: boolean;
 }
 
-const KpiCard: React.FC<KpiCardProps> = ({ label, value, note, icon: Icon, isLead = false }) => (
+const KpiCard: React.FC<KpiCardProps> = ({
+  label,
+  value,
+  format,
+  note,
+  icon: Icon,
+  isLead = false,
+}) => (
   <article
     className={`rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-3 min-w-0 ${
       isLead ? 'bg-brand-primary-dark text-white' : 'bg-white text-content-primary'
@@ -118,10 +178,15 @@ const KpiCard: React.FC<KpiCardProps> = ({ label, value, note, icon: Icon, isLea
     </div>
     <span
       className={`font-display font-bold tracking-tight break-words ${
-        value.length > 14 ? 'text-2xl leading-9' : 'text-3xl'
+        (typeof value === 'number' ? (format?.(value) ?? '') : value).length > 14
+          ? 'text-2xl leading-9' : 'text-3xl'
       }`}
     >
-      {value}
+      {typeof value === 'number' ? (
+        <RollingNumber value={value} format={format} animateOnMount />
+      ) : (
+        value
+      )}
     </span>
     <p className={`text-xs font-medium ${isLead ? 'text-white/85' : 'text-content-secondary'}`}>{note}</p>
   </article>
@@ -141,9 +206,17 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
 
   // Only the period on screen is read, however many years are recorded.
   const { visits, error, isLoading, retry } = useVisits(getPeriod(timeHorizon, selectedDate));
+  // While another period is read the last one stays, faded, instead of the page
+  // going blank. Everything below describes `report`, never the period asked for.
+  const [lastReport, setLastReport] = useState<Report | null>(null);
+  const isCurrentReport = lastReport?.visits === visits && lastReport.horizon === timeHorizon;
+  if (!isLoading && !error && !isCurrentReport) {
+    setLastReport({ visits, horizon: timeHorizon, date: selectedDate });
+  }
+  const report = lastReport ?? { visits, horizon: timeHorizon, date: selectedDate };
   const horizonVisits: EnrichedVisit[] = useMemo(
     () =>
-      visits.map((v) => {
+      report.visits.map((v) => {
         const [year, month, day] = v.clinicDate.split('-').map(Number);
         return {
           ...v,
@@ -151,7 +224,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
           parsedDate: new Date(year, month - 1, day, 12),
         };
       }),
-    [visits]
+    [report.visits]
   );
 
   // Navigate back/forward in time based on selected horizon
@@ -176,36 +249,8 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
   const isCurrentPeriod =
     getPeriod(timeHorizon, selectedDate).from === getPeriod(timeHorizon, new Date()).from;
 
-  // Compute Period Label
-  const periodLabel = useMemo(() => {
-    const isToday =
-      selectedDate.toDateString() === new Date().toDateString();
-
-    if (timeHorizon === 'daily') {
-      return isToday
-        ? `Today · ${formatDate(selectedDate)}`
-        : formatDate(selectedDate);
-    }
-
-    if (timeHorizon === 'weekly') {
-      const currentDay = selectedDate.getDay();
-      const diffToMonday = (currentDay === 0 ? -6 : 1) - currentDay;
-      const startOfWeek = new Date(selectedDate);
-      startOfWeek.setDate(selectedDate.getDate() + diffToMonday);
-      const endOfWeek = new Date(startOfWeek);
-      endOfWeek.setDate(startOfWeek.getDate() + 6);
-
-      const startFmt = startOfWeek.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-      const endFmt = endOfWeek.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-      return `${startFmt} – ${endFmt}`;
-    }
-
-    if (timeHorizon === 'monthly') {
-      return selectedDate.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-    }
-
-    return `Year ${selectedDate.getFullYear()}`;
-  }, [timeHorizon, selectedDate]);
+  const periodLabel = getPeriodLabel(timeHorizon, selectedDate);
+  const reportLabel = getPeriodLabel(report.horizon, report.date);
 
   // Dynamic Metrics Aggregations
   const metrics = useMemo(() => {
@@ -317,7 +362,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
 
   // Chart Data Generator based on active horizon
   const chartBars = useMemo(() => {
-    if (timeHorizon === 'daily') {
+    if (report.horizon === 'daily') {
       const hours = ['9 AM', '10 AM', '11 AM', '12 PM', '1 PM', '4 PM', '5 PM', '6 PM', '7 PM'];
       return hours.map((hour, idx) => {
         // Distribute visits dynamically across hours
@@ -326,7 +371,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
       });
     }
 
-    if (timeHorizon === 'weekly') {
+    if (report.horizon === 'weekly') {
       const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
       return days.map((day, idx) => {
         // Match day of week (Monday=1, Sunday=0)
@@ -336,7 +381,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
       });
     }
 
-    if (timeHorizon === 'monthly') {
+    if (report.horizon === 'monthly') {
       const weeks = ['Week 1 (1–7)', 'Week 2 (8–14)', 'Week 3 (15–21)', 'Week 4 (22–31)'];
       return weeks.map((wLabel, idx) => {
         const count = horizonVisits.filter((v) => {
@@ -356,7 +401,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
       const count = horizonVisits.filter((v) => v.parsedDate.getMonth() === idx).length;
       return { label: month, value: count };
     });
-  }, [timeHorizon, horizonVisits]);
+  }, [report.horizon, horizonVisits]);
 
   const maxChartValue = useMemo(() => {
     const max = Math.max(...chartBars.map((b) => b.value), 1);
@@ -382,14 +427,17 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
     });
 
     return [...list].sort((a, b) => {
-      if (timeHorizon === 'daily') {
+      if (report.horizon === 'daily') {
         return tokenSortAsc ? a.tokenNo - b.tokenNo : b.tokenNo - a.tokenNo;
       }
       const dateDiff = b.parsedDate.getTime() - a.parsedDate.getTime();
       if (dateDiff !== 0) return dateDiff;
       return tokenSortAsc ? a.tokenNo - b.tokenNo : b.tokenNo - a.tokenNo;
     });
-  }, [horizonVisits, filterText, outcomeFilter, timeHorizon, tokenSortAsc]);
+  }, [horizonVisits, filterText, outcomeFilter, report.horizon, tokenSortAsc]);
+
+  // Animating rows doubles the time a filter takes on a long table.
+  const areRowsAnimated = horizonVisits.length <= MAX_ANIMATED_VISITS;
 
   // Export consultation log to CSV
   const handleExportCSV = () => {
@@ -424,7 +472,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
     ]);
 
     downloadCsv(
-      `nuskha-${timeHorizon}-register-${selectedDate.toISOString().split('T')[0]}.csv`,
+      `nuskha-${report.horizon}-register-${report.date.toISOString().split('T')[0]}.csv`,
       [headers.join(','), ...rows.map((e) => e.join(','))].join('\n')
     );
   };
@@ -434,7 +482,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
       {/* Period: the same switch as the Medicines tab, with the dates beside it. */}
       <div className="flex flex-col sm:flex-row sm:justify-between gap-3">
         <h1 className="sr-only">Analytics</h1>
-        <div
+        <IndicatorGroup
           role="group"
           aria-label="Period"
           className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-brand-surface-subtle border border-border-subtle"
@@ -445,23 +493,26 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
               type="button"
               onClick={() => setTimeHorizon(tab)}
               aria-pressed={timeHorizon === tab}
-              className={`h-10 px-2 sm:px-5 rounded-xl text-sm font-bold capitalize transition-colors cursor-pointer ${FOCUS_RING} ${
+              className={`h-10 px-2 sm:px-5 rounded-xl text-sm font-bold capitalize press cursor-pointer ${INDICATOR_HOST} ${FOCUS_RING} ${
                 timeHorizon === tab
-                  ? 'bg-brand-primary text-white shadow-xs'
+                  ? 'text-white'
                   : 'text-content-secondary hover:bg-white/70'
               }`}
             >
+              {timeHorizon === tab && (
+                <ActiveIndicator className="bg-brand-primary shadow-xs" />
+              )}
               {tab}
             </button>
           ))}
-        </div>
+        </IndicatorGroup>
 
         <div className="flex items-center gap-1 p-1 rounded-2xl bg-white border border-border-subtle">
           {!isCurrentPeriod && (
             <button
               type="button"
               onClick={handleResetToToday}
-              className={`h-10 px-3 rounded-xl text-sm font-bold text-brand-primary hover:bg-brand-surface transition-colors cursor-pointer ${FOCUS_RING}`}
+              className={`content-enter h-10 px-3 rounded-xl text-sm font-bold text-brand-primary hover:bg-brand-surface press cursor-pointer ${FOCUS_RING}`}
             >
               Today
             </button>
@@ -471,7 +522,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
             onClick={() => handleNavigatePeriod(-1)}
             aria-label="Previous period"
             title="Previous period"
-            className={`w-10 h-10 grid place-items-center rounded-xl text-brand-primary hover:bg-brand-surface transition-colors cursor-pointer ${FOCUS_RING}`}
+            className={`w-10 h-10 grid place-items-center rounded-xl text-brand-primary hover:bg-brand-surface press cursor-pointer ${FOCUS_RING}`}
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -486,21 +537,27 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
             onClick={() => handleNavigatePeriod(1)}
             aria-label="Next period"
             title="Next period"
-            className={`w-10 h-10 grid place-items-center rounded-xl text-brand-primary hover:bg-brand-surface transition-colors cursor-pointer ${FOCUS_RING}`}
+            className={`w-10 h-10 grid place-items-center rounded-xl text-brand-primary hover:bg-brand-surface press cursor-pointer ${FOCUS_RING}`}
           >
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>
       </div>
 
-      {isLoading ? (
-        <BrandedLoader compact label="Preparing practice analytics…" />
-      ) : error ? (
+      {error ? (
         <div className="rounded-2xl bg-white shadow-xs">
           <ReferenceError message={error} onRetry={retry} />
         </div>
+      ) : lastReport === null ? (
+        <RegisterSkeleton />
       ) : (
-      <>
+      <div
+        inert={isLoading}
+        aria-busy={isLoading}
+        className={`content-enter flex flex-col gap-5 transition-opacity ${
+          isLoading ? 'opacity-50 delay-100' : ''
+        }`}
+      >
       {/* ========================================================= */}
       {/* TIER 1: 4-COLUMN KPI STRIP (DYNAMICALLY COMPUTED)         */}
       {/* ========================================================= */}
@@ -509,19 +566,21 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
           isLead
           label="Patients Seen"
           icon={Users}
-          value={metrics.totalPatients.toLocaleString('en-US')}
+          value={metrics.totalPatients}
           note={`${metrics.firstVisitCount} new · ${countOf(metrics.totalPatients - metrics.firstVisitCount, 'follow-up')}`}
         />
         <KpiCard
           label="Revenue & Fees"
           icon={CircleDollarSign}
-          value={formatCurrency(metrics.totalFees, clinicConfig.currency)}
+          value={metrics.totalFees}
+          format={(fees) => formatCurrency(fees, clinicConfig.currency)}
           note={`${getFeeStatusMeta('Paid').label}: ${formatCurrency(metrics.totalPaid, clinicConfig.currency)} · ${getFeeStatusMeta('Due').label}: ${formatCurrency(metrics.totalDue, clinicConfig.currency)}`}
         />
         <KpiCard
           label="Improvement Rate"
           icon={TrendingUp}
-          value={metrics.followUps > 0 ? `${metrics.improvementRate}%` : '—'}
+          value={metrics.followUps > 0 ? metrics.improvementRate : '—'}
+          format={(rate) => `${rate}%`}
           note={
             metrics.followUps > 0
               ? `${metrics.improvedCount} ${getReactionMeta('Improved').label.toLowerCase()} · ${metrics.declineCount} ${getReactionMeta('Decline').label.toLowerCase()}`
@@ -550,12 +609,12 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
             <h2 className="font-display text-base font-bold text-content-primary">
               Patient Volume Trend
             </h2>
-            <span className="shrink-0 text-xs font-medium text-content-secondary">{periodLabel}</span>
+            <span className="shrink-0 text-xs font-medium text-content-secondary">{reportLabel}</span>
           </div>
 
           {/* Column chart. Keyed by horizon so columns never morph between scales. */}
           <div
-            key={timeHorizon}
+            key={report.horizon}
             role="img"
             aria-label={`Patients: ${chartBars.map((bar) => `${bar.label} ${bar.value}`).join(', ')}`}
             className="relative flex"
@@ -567,26 +626,30 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
             )}
             {chartBars.map((bar) => {
               const isPeak = bar.value === maxChartValue && bar.value > 0;
+              const height =
+                bar.value === 0
+                  ? 0
+                  : Math.max(COLUMN_MIN_HEIGHT, (bar.value / maxChartValue) * COLUMN_HEIGHT);
               return (
                 <div
                   key={bar.label}
                   title={`${bar.label}: ${bar.value} ${bar.value === 1 ? 'patient' : 'patients'}`}
                   className="group flex-1 min-w-0 flex flex-col text-center"
                 >
-                  <div className="h-60 flex flex-col items-center justify-end border-b border-border-subtle group-hover:bg-brand-surface transition-colors">
-                    {bar.value > 0 && (
-                      <>
-                        <span
-                          className={`mb-1 text-xs leading-4 tabular-nums text-content-primary ${isPeak ? 'font-bold' : 'font-medium'}`}
-                        >
-                          {bar.value}
-                        </span>
-                        <div
-                          className={`w-1/2 max-w-6 min-h-1 rounded-t ${isPeak ? 'bg-brand-primary' : 'bg-[var(--chart-soft)]'}`}
-                          style={{ height: `calc((100% - 28px) * ${bar.value / maxChartValue})` }}
-                        />
-                      </>
-                    )}
+                  {/* The column is always full height and only as much of it as is
+                      needed is uncovered, so nothing is laid out while it grows. */}
+                  <div
+                    className="relative h-60 border-b border-border-subtle group-hover:bg-brand-surface transition-colors"
+                    style={{ '--height': `${height}px` } as React.CSSProperties}
+                  >
+                    <span
+                      className={`absolute inset-x-0 bottom-1 [translate:0_calc(var(--height)*-1)] text-xs leading-4 tabular-nums text-content-primary transition-[translate,opacity] ${CHART_TRANSITION} starting:[translate:0_0] starting:opacity-0 ${isPeak ? 'font-bold' : 'font-medium'}`}
+                    >
+                      {bar.value > 0 && bar.value}
+                    </span>
+                    <div
+                      className={`absolute bottom-0 inset-x-0 mx-auto h-53 w-1/2 max-w-6 [clip-path:inset(calc(100%-var(--height))_0_0_0_round_4px_4px_0_0)] transition-[clip-path,background-color] ${CHART_TRANSITION} starting:[clip-path:inset(100%_0_0_0_round_4px_4px_0_0)] ${isPeak ? 'bg-brand-primary' : 'bg-[var(--chart-soft)]'}`}
+                    />
                   </div>
                   <span
                     className={`pt-2 text-xs leading-4 ${isPeak ? 'font-bold text-content-primary' : 'text-content-secondary'}`}
@@ -631,11 +694,13 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
                     (reaction) => (
                       <div
                         key={reaction.value}
-                        className="h-full min-w-1"
-                        style={{
-                          flexGrow: metrics.reactionCounts[reaction.value],
-                          backgroundColor: OUTCOME_COLORS[reaction.value],
-                        }}
+                        className={`h-full min-w-1 grow-(--share) transition-[flex-grow] ${CHART_TRANSITION} starting:[flex-grow:0]`}
+                        style={
+                          {
+                            '--share': metrics.reactionCounts[reaction.value],
+                            backgroundColor: OUTCOME_COLORS[reaction.value],
+                          } as React.CSSProperties
+                        }
                         title={`${reaction.label}: ${metrics.reactionCounts[reaction.value]}`}
                       />
                     )
@@ -698,6 +763,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
                             strokeWidth="10"
                             strokeDasharray={slice.dasharray}
                             strokeDashoffset={slice.offset}
+                            className={`transition-[stroke-dasharray,stroke-dashoffset] ${CHART_TRANSITION} starting:[stroke-dasharray:0_239]`}
                           >
                             <title>{`${slice.label}: ${slice.count} (${slice.pct}%)`}</title>
                           </circle>
@@ -708,7 +774,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
                   {/* Center Text inside Circle */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                     <span className="font-display font-bold text-xl text-content-primary leading-none">
-                      {metrics.totalPatients}
+                      <RollingNumber value={metrics.totalPatients} animateOnMount />
                     </span>
                     <span className="text-xs text-content-secondary mt-1">
                       Total
@@ -760,13 +826,18 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
           </div>
 
           {/* Quick Outcome Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <IndicatorGroup
+            role="group"
+            aria-label="Filter by result"
+            className="flex flex-wrap items-center gap-1.5 text-xs"
+          >
             <button
               type="button"
               onClick={() => setOutcomeFilter('all')}
               aria-pressed={outcomeFilter === 'all'}
               className={filterPillClass(outcomeFilter === 'all')}
             >
+              {outcomeFilter === 'all' && <FilterMarker />}
               All ({horizonVisits.length})
             </button>
             {REACTIONS.map((reaction) => (
@@ -777,6 +848,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
                 aria-pressed={outcomeFilter === reaction.value}
                 className={filterPillClass(outcomeFilter === reaction.value)}
               >
+                {outcomeFilter === reaction.value && <FilterMarker />}
                 {reaction.label} ({metrics.reactionCounts[reaction.value]})
               </button>
             ))}
@@ -786,6 +858,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
               aria-pressed={outcomeFilter === 'dues'}
               className={filterPillClass(outcomeFilter === 'dues')}
             >
+              {outcomeFilter === 'dues' && <FilterMarker />}
               {getFeeStatusMeta('Due').label} (
               {horizonVisits.filter((v) => v.feeStatus === 'Due').length})
             </button>
@@ -800,7 +873,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
               <Download className="w-4 h-4 text-brand-primary" />
               Export CSV
             </Button>
-          </div>
+          </IndicatorGroup>
         </div>
 
         {/* Ledger Records Table */}
@@ -837,13 +910,17 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredVisits.map((item) => {
+                filteredVisits.map((item, index) => {
                   const reactionMeta = getReactionMeta(item.reaction);
                   const feeStatusMeta = getFeeStatusMeta(item.feeStatus);
 
                   return (
-                    <tr
+                    <StaggerItem
+                      as="tr"
                       key={item.id}
+                      index={index}
+                      layoutKey={`${outcomeFilter} ${tokenSortAsc}`}
+                      limit={areRowsAnimated ? undefined : 0}
                       onClick={() => onOpenVisit?.(item.patientId, item.id)}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' || event.key === ' ') {
@@ -936,7 +1013,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
                           {feeStatusMeta.label}
                         </span>
                       </td>
-                    </tr>
+                    </StaggerItem>
                   );
                 })
               )}
@@ -944,7 +1021,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
           </table>
         </div>
       </section>
-      </>
+      </div>
       )}
     </div>
   );

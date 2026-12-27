@@ -37,8 +37,8 @@ export const ReactionSelector: React.FC<ReactionSelectorProps> = ({
 					style={{ left: trackInset, right: trackInset }}
 				>
 					<div
-						className={`h-full transition-all duration-300 ease-out ${trackClass}`}
-						style={{ width: `${progressPercent}%` }}
+						className={`h-full w-full origin-left transition-transform duration-(--motion-component) motion-reduce:transition-none ${trackClass}`}
+						style={{ transform: `scaleX(${progressPercent / 100})` }}
 					/>
 				</div>
 
@@ -57,7 +57,7 @@ export const ReactionSelector: React.FC<ReactionSelectorProps> = ({
 							className="group relative z-10 flex flex-col items-center gap-2 px-1 cursor-pointer focus:outline-none"
 						>
 							<span
-								className={`flex h-10 w-10 items-center justify-center rounded-full border-2 transition-colors duration-200 group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-focus-visible:ring-brand-primary ${
+								className={`flex h-10 w-10 items-center justify-center rounded-full border-2 press group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-focus-visible:ring-brand-primary ${
 									isSelected
 										? meta.nodeActiveClass
 										: "bg-white border-border-subtle text-content-secondary group-hover:border-brand-primary group-hover:text-brand-primary"

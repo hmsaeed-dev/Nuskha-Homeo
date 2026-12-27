@@ -126,13 +126,13 @@ export const PatientSearchBar: React.FC<PatientSearchBarProps> = ({
         />
 
         {showResults && (
-          <div className="absolute z-20 inset-x-0 top-full mt-2 p-1.5 bg-white rounded-2xl border border-border-subtle shadow-xl">
+          <div className="menu-enter absolute z-20 inset-x-0 top-full mt-2 p-1.5 bg-white rounded-2xl border border-border-subtle shadow-xl">
             {results.length === 0 && (
               <p className="px-4 py-2.5 text-sm text-content-secondary">
                 No patient matches “{typed}”.
               </p>
             )}
-            <ul id={listId} role="listbox" aria-label="Matching patients" className="max-h-[60vh] overflow-y-auto">
+            <ul id={listId} role="listbox" aria-label="Matching patients" className="scroll-fade max-h-[60vh] overflow-y-auto">
               {results.map((patient, index) => (
                 <li
                   key={patient.id}

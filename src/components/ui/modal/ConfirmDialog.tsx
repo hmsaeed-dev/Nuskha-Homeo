@@ -1,6 +1,7 @@
 import React from 'react';
 import { type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { StatefulButton } from '@/components/ui/StatefulButton';
 import { Modal, ModalBody, ModalError, ModalFooter } from './Modal';
 
 interface ConfirmDialogProps {
@@ -12,6 +13,8 @@ interface ConfirmDialogProps {
   subtitle?: React.ReactNode;
   message: string;
   confirmLabel: string;
+  /** Shown on the confirm button while busy. */
+  busyLabel?: string;
   isBusy?: boolean;
   error?: string | null;
 }
@@ -26,6 +29,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   subtitle,
   message,
   confirmLabel,
+  busyLabel = 'Working…',
   isBusy = false,
   error,
 }) => (
@@ -47,9 +51,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       <Button data-autofocus disabled={isBusy} onClick={onClose}>
         Cancel
       </Button>
-      <Button variant="danger" disabled={isBusy} onClick={onConfirm}>
+      <StatefulButton
+        variant="danger"
+        status={isBusy ? 'loading' : 'idle'}
+        loadingLabel={busyLabel}
+        onClick={onConfirm}
+      >
         {confirmLabel}
-      </Button>
+      </StatefulButton>
     </ModalFooter>
   </Modal>
 );

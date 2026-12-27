@@ -41,7 +41,7 @@ export const UnfinishedConsultations: React.FC<UnfinishedConsultationsProps> = (
           onClick={() => onOpen(patient)}
           data-opd-focusable
           title={`Continue ${patient.fullName} ${patient.relationType} ${patient.relativeName}`}
-          className="h-8 max-w-64 px-3 inline-flex items-center gap-1.5 rounded-full bg-reaction-stable-container border border-transparent text-sm font-semibold text-reaction-stable hover:border-reaction-stable transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+          className="content-enter h-8 max-w-64 px-3 inline-flex items-center gap-1.5 rounded-full bg-reaction-stable-container border border-transparent text-sm font-semibold text-reaction-stable hover:border-reaction-stable press cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
         >
           <PencilLine className="w-3.5 h-3.5 shrink-0" />
           <span className="truncate">{patient.fullName}</span>

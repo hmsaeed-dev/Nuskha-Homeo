@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import {
   Phone,
   MapPin,
@@ -10,11 +11,15 @@ import {
 import { Patient } from '@/types';
 import { formatCurrency } from '@/utils/formatters';
 import { hasPrintableHistory, printHistory } from '@/utils/print';
+import { prefersReducedMotion } from '@/utils/reducedMotion';
 import { playUiCue } from '@/utils/sound';
 import { usePatientsContext } from '@/context/PatientsContext';
 import { useSettingsContext } from '@/context/SettingsContext';
 import { PatientActions } from '@/components/patients/PatientActions';
 import { Notice } from '@/components/ui/Notice';
+import { StaggerItem } from '@/components/motion';
+import { StatefulLabel } from '@/components/ui/StatefulButton';
+import { useActionStatus } from '@/hooks/useActionStatus';
 import { VisitCard } from './VisitCard';
 
 interface HistoryTimelineRailProps {
@@ -26,6 +31,7 @@ export const HistoryTimelineRail: React.FC<HistoryTimelineRailProps> = ({
 }) => {
   const { settlePatientDues, focusedVisitId, setFocusedVisitId } = usePatientsContext();
   const { audioChimeEnabled, clinicConfig } = useSettingsContext();
+  const settling = useActionStatus();
   const [isSettledJustNow, setIsSettledJustNow] = useState(false);
   const [settleError, setSettleError] = useState<{ patientId: string; message: string } | null>(null);
   const historyScrollRef = useRef<HTMLDivElement>(null);
@@ -36,7 +42,7 @@ export const HistoryTimelineRail: React.FC<HistoryTimelineRailProps> = ({
     const card = Array.from(
       historyScrollRef.current.querySelectorAll<HTMLElement>('[data-visit-id]')
     ).find((el) => el.dataset.visitId === focusedVisitId);
-    card?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    card?.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     const timeout = setTimeout(() => setFocusedVisitId(null), 4000);
     return () => clearTimeout(timeout);
   }, [focusedVisitId, patient.id, setFocusedVisitId]);
@@ -50,14 +56,17 @@ export const HistoryTimelineRail: React.FC<HistoryTimelineRailProps> = ({
 
   // 1-Click Settle Dues handler
   const handleSettleDues = async () => {
-    if (totalDue <= 0) return;
+    if (totalDue <= 0 || settling.status === 'loading') return;
     setSettleError(null);
+    settling.start();
     try {
       await settlePatientDues(patient.id);
       playUiCue('settle', audioChimeEnabled);
+      settling.succeed();
       setIsSettledJustNow(true);
       setTimeout(() => setIsSettledJustNow(false), 2500);
     } catch (err) {
+      settling.fail();
       setSettleError({
         patientId: patient.id,
         message: err instanceof Error ? err.message : 'Failed to settle dues.',
@@ -115,16 +124,19 @@ export const HistoryTimelineRail: React.FC<HistoryTimelineRailProps> = ({
           <button
             type="button"
             onClick={() => void handleSettleDues()}
-            className="self-start inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-reaction-stable-container hover:bg-white text-reaction-stable font-bold text-xs transition-colors cursor-pointer animate-in fade-in focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            disabled={settling.status === 'loading'}
+            className="self-start inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-reaction-stable-container hover:bg-white text-reaction-stable font-bold text-xs press cursor-pointer content-enter focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
             title={`Mark ${formatCurrency(totalDue, clinicConfig.currency)} as paid`}
           >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Settle Due: {formatCurrency(totalDue, clinicConfig.currency)}</span>
+            <StatefulLabel status={settling.status} loadingLabel="Settling…">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Settle Due: {formatCurrency(totalDue, clinicConfig.currency)}
+            </StatefulLabel>
           </button>
         ) : isSettledJustNow ? (
           <span
             role="status"
-            className="self-start inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-reaction-improved-container text-reaction-improved font-bold text-xs animate-in fade-in"
+            className="self-start inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-reaction-improved-container text-reaction-improved font-bold text-xs content-enter"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Dues cleared</span>
@@ -151,7 +163,7 @@ export const HistoryTimelineRail: React.FC<HistoryTimelineRailProps> = ({
             <button
               type="button"
               onClick={() => printHistory(patient, clinicConfig)}
-              className="-mr-2.5 inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl text-xs font-semibold text-brand-primary hover:bg-brand-primary-container transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+              className="-mr-2.5 inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl text-xs font-semibold text-brand-primary hover:bg-brand-primary-container press cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
             >
               <Printer className="w-3.5 h-3.5" />
               Print history
@@ -166,17 +178,21 @@ export const HistoryTimelineRail: React.FC<HistoryTimelineRailProps> = ({
             </p>
           ) : (
             <div className="flex flex-col gap-3">
-              {patient.pastVisits.map((visit, index) => (
-                <VisitCard
-                  key={visit.id}
-                  visit={visit}
-                  visitNumber={patient.pastVisits.length - index}
-                  currency={clinicConfig.currency}
-                  patient={patient}
-                  isFocused={visit.id === focusedVisitId}
-                  isLatest={index === 0}
-                />
-              ))}
+              {/* A visit saved just now comes in above; the others make room. */}
+              <AnimatePresence initial={false}>
+                {patient.pastVisits.map((visit, index) => (
+                  <StaggerItem key={visit.id} index={index} layoutKey={patient.pastVisits.length}>
+                    <VisitCard
+                      visit={visit}
+                      visitNumber={patient.pastVisits.length - index}
+                      currency={clinicConfig.currency}
+                      patient={patient}
+                      isFocused={visit.id === focusedVisitId}
+                      isLatest={index === 0}
+                    />
+                  </StaggerItem>
+                ))}
+              </AnimatePresence>
             </div>
           )}
         </div>

@@ -1,11 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
+import { MotionConfig } from 'motion/react';
 import { usePathname, useRouter } from 'next/navigation';
 import { PatientsProvider, usePatientsContext } from '@/context/PatientsContext';
 import { ConsultationDraftsProvider } from '@/context/ConsultationDraftsContext';
 import { SettingsProvider, useSettingsContext } from '@/context/SettingsContext';
-import { Header } from '@/components/layout/Header';
+import { Header, pagePosition } from '@/components/layout/Header';
 import { NewPatientDrawer } from '@/components/patients/NewPatientDrawer';
 import { SettingsModal } from '@/components/settings/SettingsModal';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
@@ -26,6 +27,13 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   } = usePatientsContext();
 
   const { openSettings } = useSettingsContext();
+
+  // A page comes in from the side its tab is on.
+  const [arrival, setArrival] = useState({ pathname, shift: 0 });
+  if (arrival.pathname !== pathname) {
+    const direction = Math.sign(pagePosition(pathname) - pagePosition(arrival.pathname));
+    setArrival({ pathname, shift: direction * 8 });
+  }
 
   const isOpd = pathname === '/';
   // On OPD, whatever is in the search bar becomes the starting point.
@@ -64,9 +72,14 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         todayCount={todayCount}
       />
 
-      {/* Main Page Content — keyed by route for a soft enter transition */}
-      <div className="flex-1 flex flex-col">
-        <div key={pathname} className="page-enter flex flex-1 flex-col">
+      {/* Main Page Content, keyed by route for a soft enter transition. Clipped
+          sideways so the shift never brings up a scrollbar. */}
+      <div className="flex-1 flex flex-col overflow-x-clip">
+        <div
+          key={pathname}
+          className="page-enter flex flex-1 flex-col"
+          style={{ '--page-shift': `${arrival.shift}px` } as React.CSSProperties}
+        >
           {children}
         </div>
       </div>
@@ -88,12 +101,14 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
-    <SettingsProvider>
-      <PatientsProvider>
-        <ConsultationDraftsProvider>
-          <AppShellInner>{children}</AppShellInner>
-        </ConsultationDraftsProvider>
-      </PatientsProvider>
-    </SettingsProvider>
+    <MotionConfig reducedMotion="user">
+      <SettingsProvider>
+        <PatientsProvider>
+          <ConsultationDraftsProvider>
+            <AppShellInner>{children}</AppShellInner>
+          </ConsultationDraftsProvider>
+        </PatientsProvider>
+      </SettingsProvider>
+    </MotionConfig>
   );
 }

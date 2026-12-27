@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { BookOpen, ChartColumn, Settings, Stethoscope, UserRoundPlus, Users } from 'lucide-react';
 import { Button, FOCUS_RING } from '@/components/ui/Button';
+import { ActiveIndicator, INDICATOR_HOST, IndicatorGroup, RollingNumber } from '@/components/motion';
 import { useSettingsContext } from '@/context/SettingsContext';
 import { getClinicName } from '@/config/clinic.config';
 import { PRODUCT } from '../../../desktop/product';
@@ -15,6 +16,10 @@ const PAGES = [
   { href: '/register', label: 'Analytics', shortcut: 'F3', icon: ChartColumn },
   { href: '/medicines', label: 'Medicines', shortcut: 'F7', icon: BookOpen },
 ] as const;
+
+/** Where a page stands among the tabs, from the left. */
+export const pagePosition = (pathname: string): number =>
+  PAGES.findIndex(({ href }) => href === pathname);
 
 interface HeaderProps {
   /** Left out on OPD, where the search bar has its own New Patient button. */
@@ -58,7 +63,8 @@ export const Header: React.FC<HeaderProps> = ({
 					</Link>
 				</div>
 
-				<nav
+				<IndicatorGroup
+					as="nav"
 					aria-label="Primary navigation"
 					className="flex items-center justify-center shrink-0 gap-0.5 sm:gap-1.5"
 				>
@@ -69,22 +75,25 @@ export const Header: React.FC<HeaderProps> = ({
 							aria-label={label}
 							aria-current={pathname === href ? "page" : undefined}
 							title={`${label} (${shortcut})`}
-							className={`h-10 inline-flex items-center gap-2 px-2.5 lg:px-4 rounded-xl text-sm font-bold transition-colors ${FOCUS_RING} ${
+							className={`h-10 inline-flex items-center gap-2 px-2.5 lg:px-4 rounded-xl text-sm font-bold press ${INDICATOR_HOST} ${FOCUS_RING} ${
 								pathname === href
-									? "bg-brand-primary-container text-brand-primary-dark"
+									? "text-brand-primary-dark"
 									: "text-content-secondary hover:bg-brand-surface"
 							}`}
 						>
+							{pathname === href && (
+								<ActiveIndicator className="bg-brand-primary-container" />
+							)}
 							<Icon className="w-4 h-4" />
 							<span className="hidden lg:inline">{label}</span>
 						</Link>
 					))}
-				</nav>
+				</IndicatorGroup>
 
 				<div className="flex items-center flex-1 justify-end gap-1.5 sm:gap-3">
 					<span className="hidden sm:flex shrink-0 whitespace-nowrap items-center gap-2 text-content-secondary text-sm font-semibold tabular-nums">
 						<Users className="w-4 h-4" />
-						{todayCount} {todayCount === 1 ? "visitor" : "visitors"} today
+						<span><RollingNumber value={todayCount} /> {todayCount === 1 ? "visitor" : "visitors"} today</span>
 					</span>
 
 					<button
@@ -92,7 +101,7 @@ export const Header: React.FC<HeaderProps> = ({
 						onClick={() => openSettings("shortcuts")}
 						aria-label="Settings and shortcuts"
 						title="Settings and shortcuts (?)"
-						className={`w-10 h-10 shrink-0 grid place-items-center rounded-xl text-brand-primary hover:bg-brand-surface transition-colors cursor-pointer ${FOCUS_RING}`}
+						className={`w-10 h-10 shrink-0 grid place-items-center rounded-xl text-brand-primary hover:bg-brand-surface press cursor-pointer ${FOCUS_RING}`}
 					>
 						<Settings className="w-5 h-5" />
 					</button>

@@ -40,6 +40,8 @@ import {
   modalInputClass,
 } from '@/components/ui/modal';
 import { Button } from '@/components/ui/Button';
+import { StatefulButton } from '@/components/ui/StatefulButton';
+import { ActiveIndicator, INDICATOR_HOST, IndicatorGroup } from '@/components/motion';
 import { AmountInput } from '@/components/ui/AmountInput';
 
 const TABS: ReadonlyArray<{
@@ -359,7 +361,8 @@ export const SettingsModal: React.FC = () => {
         className="h-[720px]"
       >
         <div className="min-h-0 flex-1 flex flex-col md:flex-row">
-          <nav
+          <IndicatorGroup
+            as="nav"
             aria-label="Settings sections"
             className="shrink-0 grid grid-cols-2 sm:grid-cols-4 md:flex md:flex-col gap-1.5 px-5 sm:px-8 py-4 md:w-64 md:px-5 md:py-6 border-b md:border-b-0 md:border-r border-border-subtle"
           >
@@ -369,220 +372,226 @@ export const SettingsModal: React.FC = () => {
                 type="button"
                 aria-current={activeTab === id ? 'page' : undefined}
                 onClick={() => setActiveTab(id)}
-                className={`h-11 shrink-0 px-3 md:px-4 rounded-xl flex items-center gap-2.5 text-left leading-tight text-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+                className={`h-11 shrink-0 px-3 md:px-4 rounded-xl flex items-center gap-2.5 text-left leading-tight text-sm font-semibold press cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${INDICATOR_HOST} ${
                   activeTab === id
-                    ? 'bg-brand-primary text-white'
+                    ? 'text-white'
                     : 'text-content-primary hover:bg-brand-surface'
                 }`}
               >
+                {activeTab === id && (
+                  <ActiveIndicator className="bg-brand-primary" />
+                )}
                 <Icon className="w-4 h-4" />
                 {label}
               </button>
             ))}
-          </nav>
+          </IndicatorGroup>
 
           <ModalBody>
             {(saveError ?? settingsError) && <ModalError>{saveError ?? settingsError}</ModalError>}
 
-            {activeTab === 'shortcuts' && (
-              <>
-                <div className="relative">
-                  <Search className="w-5 h-5 text-brand-primary absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="search"
-                    aria-label="Filter shortcuts"
-                    value={shortcutSearch}
-                    onChange={(e) => setShortcutSearch(e.target.value)}
-                    placeholder="Filter shortcuts, e.g. F2, save, search"
-                    className={modalInputClass}
-                  />
-                </div>
-                {(['Navigation', 'Search', 'Consultation', 'Autocomplete'] as const).map((cat) => {
-                  const items = filteredShortcuts.filter((item) => item.category === cat);
-                  if (items.length === 0) return null;
-                  return (
-                    <section key={cat}>
-                      <h3 className="text-base font-semibold leading-5 border-l-[3px] border-brand-primary pl-2 mb-1">
-                        {cat}
-                      </h3>
-                      <ul className="divide-y divide-border-subtle/60">
-                        {items.map((item) => (
-                          <li key={item.id} className="py-2.5 flex items-center justify-between gap-4">
-                            <span className="text-sm font-medium">{item.description}</span>
-                            <span className="flex items-center gap-1 shrink-0">
-                              {item.keys.map((k) => (
-                                <kbd
-                                  key={k}
-                                  className="px-2 py-1 rounded-lg text-xs font-mono font-bold bg-brand-surface border border-border-subtle min-w-8 text-center"
-                                >
-                                  {k}
-                                </kbd>
-                              ))}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  );
-                })}
-              </>
-            )}
-
-            {activeTab === 'clinic' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                {textField('clinic-title', 'Clinic Name', Building2, clinicConfig.name, (name) =>
-                  updateClinicConfig({ name })
-                )}
-                {textField('clinic-doctor', 'Doctor Name', UserRound, clinicConfig.doctorName, (doctorName) =>
-                  updateClinicConfig({ doctorName })
-                )}
-                {textField('clinic-subtitle', 'Subtitle', List, clinicConfig.subtitle, (subtitle) =>
-                  updateClinicConfig({ subtitle })
-                )}
-                {textField(
-                  'clinic-license',
-                  'License / Registration',
-                  FileText,
-                  clinicConfig.licenseNumber || '',
-                  (licenseNumber) => updateClinicConfig({ licenseNumber })
-                )}
-                {textField('clinic-phone', 'Contact', Phone, clinicConfig.phone || '', (phone) =>
-                  updateClinicConfig({ phone })
-                )}
-                {textField('clinic-address', 'Address', MapPin, clinicConfig.address || '', (address) =>
-                  updateClinicConfig({ address })
-                )}
-                <ModalField label="Default Fee" htmlFor="clinic-default-fee" icon={Coins}>
-                  <AmountInput
-                    id="clinic-default-fee"
-                    value={clinicConfig.defaultConsultationFee}
-                    onValueChange={(defaultConsultationFee) =>
-                      updateClinicConfig({ defaultConsultationFee })
-                    }
-                    className={modalInputClass}
-                  />
-                </ModalField>
-                <ModalField label="Currency Symbol" htmlFor="clinic-currency" icon={CircleDollarSign}>
-                  <input
-                    id="clinic-currency"
-                    type="text"
-                    list="clinic-currency-options"
-                    value={clinicConfig.currency}
-                    onChange={(e) => updateClinicConfig({ currency: e.target.value })}
-                    className={modalInputClass}
-                  />
-                  <datalist id="clinic-currency-options">
-                    {['Rs.', '$', '€', '£', '₹'].map((symbol) => (
-                      <option key={symbol} value={symbol} />
-                    ))}
-                  </datalist>
-                </ModalField>
-                <ModalField label="Default Course (Days)" htmlFor="clinic-course-days" icon={CalendarDays}>
-                  <select
-                    id="clinic-course-days"
-                    value={clinicConfig.defaultCourseDays}
-                    onChange={(e) => updateClinicConfig({ defaultCourseDays: Number(e.target.value) })}
-                    className={modalInputClass}
-                  >
-                    {courseDurationValues.map((days) => (
-                      <option key={days} value={days}>
-                        {days}
-                      </option>
-                    ))}
-                  </select>
-                </ModalField>
-                <ModalField
-                  label="Course Options (Days)"
-                  htmlFor="course-duration-options"
-                  icon={Clock3}
-                  hint="Separate with commas"
-                >
-                  <input
-                    id="course-duration-options"
-                    type="text"
-                    value={durationOptionsInput}
-                    onChange={(e) => changeDurationOptions(e.target.value)}
-                    onBlur={tidyDurationOptions}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        tidyDurationOptions();
-                      }
-                    }}
-                    placeholder="3, 7, 15, 21, 30"
-                    className={modalInputClass}
-                  />
-                </ModalField>
-              </div>
-            )}
-
-            {activeTab === 'preferences' && (
-              <div className="flex flex-col gap-3">
-                <div className={secondaryRowClass}>
-                  <span className={rowIconClass}>
-                    <Volume2 className="w-5 h-5" />
-                  </span>
-                  <label htmlFor="pref-audio" className="flex-1 basis-40 cursor-pointer">
-                    <span className="block text-base font-semibold">Confirmation sounds</span>
-                    <span className="block text-sm text-content-secondary">
-                      Play a short tone on save, registration, settled dues and errors
-                    </span>
-                  </label>
-                  <Button size="sm" onClick={playSuccessChime}>
-                    Test
-                  </Button>
-                  <input
-                    id="pref-audio"
-                    type="checkbox"
-                    checked={audioChimeEnabled}
-                    onChange={(e) => setAudioChimeEnabled(e.target.checked)}
-                    className="w-5 h-5 accent-brand-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
-                  />
-                </div>
-
-                <div className={secondaryRowClass}>
-                  <span className={rowIconClass}>
-                    <Keyboard className="w-5 h-5" />
-                  </span>
-                  <label htmlFor="pref-single-key" className="flex-1 basis-40 cursor-pointer">
-                    <span className="block text-base font-semibold">Single-key reactions</span>
-                    <span className="block text-sm text-content-secondary">
-                      Use keys 1 to 3 without holding Alt
-                    </span>
-                  </label>
-                  <input
-                    id="pref-single-key"
-                    type="checkbox"
-                    checked={singleKeyShortcutsEnabled}
-                    onChange={(e) => setSingleKeyShortcutsEnabled(e.target.checked)}
-                    className="w-5 h-5 accent-brand-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
-                  />
-                </div>
-
-                <div className={secondaryRowClass}>
-                  <span className={rowIconClass}>
-                    <Download className="w-5 h-5" />
-                  </span>
-                  <div className="flex-1 basis-40">
-                    <span className="block text-base font-semibold">Export register</span>
-                    <span className="block text-sm text-content-secondary">
-                      {exportState === 'failed'
-                        ? 'The register could not be exported. Please try again.'
-                        : 'Download every recorded visit as a CSV spreadsheet'}
-                    </span>
+            <div key={activeTab} className="content-enter flex flex-col gap-6">
+              {activeTab === 'shortcuts' && (
+                <>
+                  <div className="relative">
+                    <Search className="w-5 h-5 text-brand-primary absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      aria-label="Filter shortcuts"
+                      value={shortcutSearch}
+                      onChange={(e) => setShortcutSearch(e.target.value)}
+                      placeholder="Filter shortcuts, e.g. F2, save, search"
+                      className={modalInputClass}
+                    />
                   </div>
-                  <Button
-                    size="sm"
-                    onClick={() => void handleExportCSV()}
-                    disabled={exportState === 'busy'}
-                  >
-                    {exportState === 'busy' ? 'Exporting…' : 'Export CSV'}
-                  </Button>
-                </div>
-              </div>
-            )}
+                  {(['Navigation', 'Search', 'Consultation', 'Autocomplete'] as const).map((cat) => {
+                    const items = filteredShortcuts.filter((item) => item.category === cat);
+                    if (items.length === 0) return null;
+                    return (
+                      <section key={cat}>
+                        <h3 className="text-base font-semibold leading-5 border-l-[3px] border-brand-primary pl-2 mb-1">
+                          {cat}
+                        </h3>
+                        <ul className="divide-y divide-border-subtle/60">
+                          {items.map((item) => (
+                            <li key={item.id} className="py-2.5 flex items-center justify-between gap-4">
+                              <span className="text-sm font-medium">{item.description}</span>
+                              <span className="flex items-center gap-1 shrink-0">
+                                {item.keys.map((k) => (
+                                  <kbd
+                                    key={k}
+                                    className="px-2 py-1 rounded-lg text-xs font-mono font-bold bg-brand-surface border border-border-subtle min-w-8 text-center"
+                                  >
+                                    {k}
+                                  </kbd>
+                                ))}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    );
+                  })}
+                </>
+              )}
 
-            {activeTab === 'about' && <AboutPanel />}
+              {activeTab === 'clinic' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  {textField('clinic-title', 'Clinic Name', Building2, clinicConfig.name, (name) =>
+                    updateClinicConfig({ name })
+                  )}
+                  {textField('clinic-doctor', 'Doctor Name', UserRound, clinicConfig.doctorName, (doctorName) =>
+                    updateClinicConfig({ doctorName })
+                  )}
+                  {textField('clinic-subtitle', 'Subtitle', List, clinicConfig.subtitle, (subtitle) =>
+                    updateClinicConfig({ subtitle })
+                  )}
+                  {textField(
+                    'clinic-license',
+                    'License / Registration',
+                    FileText,
+                    clinicConfig.licenseNumber || '',
+                    (licenseNumber) => updateClinicConfig({ licenseNumber })
+                  )}
+                  {textField('clinic-phone', 'Contact', Phone, clinicConfig.phone || '', (phone) =>
+                    updateClinicConfig({ phone })
+                  )}
+                  {textField('clinic-address', 'Address', MapPin, clinicConfig.address || '', (address) =>
+                    updateClinicConfig({ address })
+                  )}
+                  <ModalField label="Default Fee" htmlFor="clinic-default-fee" icon={Coins}>
+                    <AmountInput
+                      id="clinic-default-fee"
+                      value={clinicConfig.defaultConsultationFee}
+                      onValueChange={(defaultConsultationFee) =>
+                        updateClinicConfig({ defaultConsultationFee })
+                      }
+                      className={modalInputClass}
+                    />
+                  </ModalField>
+                  <ModalField label="Currency Symbol" htmlFor="clinic-currency" icon={CircleDollarSign}>
+                    <input
+                      id="clinic-currency"
+                      type="text"
+                      list="clinic-currency-options"
+                      value={clinicConfig.currency}
+                      onChange={(e) => updateClinicConfig({ currency: e.target.value })}
+                      className={modalInputClass}
+                    />
+                    <datalist id="clinic-currency-options">
+                      {['Rs.', '$', '€', '£', '₹'].map((symbol) => (
+                        <option key={symbol} value={symbol} />
+                      ))}
+                    </datalist>
+                  </ModalField>
+                  <ModalField label="Default Course (Days)" htmlFor="clinic-course-days" icon={CalendarDays}>
+                    <select
+                      id="clinic-course-days"
+                      value={clinicConfig.defaultCourseDays}
+                      onChange={(e) => updateClinicConfig({ defaultCourseDays: Number(e.target.value) })}
+                      className={modalInputClass}
+                    >
+                      {courseDurationValues.map((days) => (
+                        <option key={days} value={days}>
+                          {days}
+                        </option>
+                      ))}
+                    </select>
+                  </ModalField>
+                  <ModalField
+                    label="Course Options (Days)"
+                    htmlFor="course-duration-options"
+                    icon={Clock3}
+                    hint="Separate with commas"
+                  >
+                    <input
+                      id="course-duration-options"
+                      type="text"
+                      value={durationOptionsInput}
+                      onChange={(e) => changeDurationOptions(e.target.value)}
+                      onBlur={tidyDurationOptions}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          tidyDurationOptions();
+                        }
+                      }}
+                      placeholder="3, 7, 15, 21, 30"
+                      className={modalInputClass}
+                    />
+                  </ModalField>
+                </div>
+              )}
+
+              {activeTab === 'preferences' && (
+                <div className="flex flex-col gap-3">
+                  <div className={secondaryRowClass}>
+                    <span className={rowIconClass}>
+                      <Volume2 className="w-5 h-5" />
+                    </span>
+                    <label htmlFor="pref-audio" className="flex-1 basis-40 cursor-pointer">
+                      <span className="block text-base font-semibold">Confirmation sounds</span>
+                      <span className="block text-sm text-content-secondary">
+                        Play a short tone on save, registration, settled dues and errors
+                      </span>
+                    </label>
+                    <Button size="sm" onClick={playSuccessChime}>
+                      Test
+                    </Button>
+                    <input
+                      id="pref-audio"
+                      type="checkbox"
+                      checked={audioChimeEnabled}
+                      onChange={(e) => setAudioChimeEnabled(e.target.checked)}
+                      className="w-5 h-5 accent-brand-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+                    />
+                  </div>
+
+                  <div className={secondaryRowClass}>
+                    <span className={rowIconClass}>
+                      <Keyboard className="w-5 h-5" />
+                    </span>
+                    <label htmlFor="pref-single-key" className="flex-1 basis-40 cursor-pointer">
+                      <span className="block text-base font-semibold">Single-key reactions</span>
+                      <span className="block text-sm text-content-secondary">
+                        Use keys 1 to 3 without holding Alt
+                      </span>
+                    </label>
+                    <input
+                      id="pref-single-key"
+                      type="checkbox"
+                      checked={singleKeyShortcutsEnabled}
+                      onChange={(e) => setSingleKeyShortcutsEnabled(e.target.checked)}
+                      className="w-5 h-5 accent-brand-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+                    />
+                  </div>
+
+                  <div className={secondaryRowClass}>
+                    <span className={rowIconClass}>
+                      <Download className="w-5 h-5" />
+                    </span>
+                    <div className="flex-1 basis-40">
+                      <span className="block text-base font-semibold">Export register</span>
+                      <span className="block text-sm text-content-secondary">
+                        {exportState === 'failed'
+                          ? 'The register could not be exported. Please try again.'
+                          : 'Download every recorded visit as a CSV spreadsheet'}
+                      </span>
+                    </div>
+                    <StatefulButton
+                      size="sm"
+                      onClick={() => void handleExportCSV()}
+                      status={exportState === 'busy' ? 'loading' : 'idle'}
+                      loadingLabel="Exporting…"
+                    >
+                      Export CSV
+                    </StatefulButton>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'about' && <AboutPanel />}
+            </div>
           </ModalBody>
         </div>
 
@@ -600,7 +609,7 @@ export const SettingsModal: React.FC = () => {
           {showSavedFeedback && !saveError && !settingsError && (
             <span
               role="status"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-reaction-improved"
+              className="content-enter inline-flex items-center gap-1.5 text-sm font-semibold text-reaction-improved"
             >
               <CheckCircle2 className="w-4 h-4" /> Saved
             </span>
@@ -610,13 +619,15 @@ export const SettingsModal: React.FC = () => {
               <Button disabled={isSavingSettings} onClick={requestClose}>
                 Cancel
               </Button>
-              <Button
+              <StatefulButton
                 variant="primary"
-                disabled={isSavingSettings || !hasUnsavedEdits}
+                status={isSavingSettings ? 'loading' : 'idle'}
+                loadingLabel="Saving…"
+                disabled={!hasUnsavedEdits}
                 onClick={() => void handleSaveClinicSettings()}
               >
-                {isSavingSettings ? 'Saving…' : 'Save Changes'}
-              </Button>
+                Save Changes
+              </StatefulButton>
             </>
           ) : (
             <Button variant="primary" onClick={requestClose}>

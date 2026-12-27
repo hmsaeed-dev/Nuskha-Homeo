@@ -10,6 +10,7 @@ import {
   ModalFooter,
 } from '@/components/ui/modal';
 import { Button } from '@/components/ui/Button';
+import { StatefulButton } from '@/components/ui/StatefulButton';
 import {
   findPatientFormProblem,
   PatientFormFields,
@@ -128,9 +129,14 @@ const EditPatientForm: React.FC<EditPatientFormProps> = ({
         <Button disabled={isSubmitting} onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" variant="primary" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving…' : 'Save Changes'}
-        </Button>
+        <StatefulButton
+          type="submit"
+          variant="primary"
+          status={isSubmitting ? 'loading' : 'idle'}
+          loadingLabel="Saving…"
+        >
+          Save Changes
+        </StatefulButton>
       </ModalFooter>
     </form>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { AlertTriangle, RefreshCw, Stethoscope } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { PatientSearchBar } from '@/components/patients/PatientSearchBar';
@@ -8,7 +8,8 @@ import { HistoryTimelineRail } from '@/components/history/HistoryTimelineRail';
 import { UnfinishedConsultations } from '@/components/opd/UnfinishedConsultations';
 import { ConsultationComposer } from '@/components/opd/ConsultationComposer';
 import { usePatientsContext } from '@/context/PatientsContext';
-import { ReferenceError, ReferenceLoading } from '@/components/medicines/ReferenceMessage';
+import { PatientSkeleton } from '@/components/opd/PatientSkeleton';
+import { ReferenceError } from '@/components/medicines/ReferenceMessage';
 import { BrandedLoader } from '@/components/ui/BrandedLoader';
 import type { PatientSummary } from '@/types';
 import { isDialogOpen } from '@/utils/dialog';
@@ -34,6 +35,9 @@ export default function OpdPage() {
     openNewPatient,
     setFocusedVisitId,
   } = usePatientsContext();
+
+  // Coming back from another page, the page itself already fades in.
+  const [hasWaited] = useState(isLoading);
 
   // Focus search input on Alt+S or '/' when on OPD page
   useEffect(() => {
@@ -108,7 +112,9 @@ export default function OpdPage() {
   }
 
   return (
-    <main className="content-reveal isolate flex-1 p-4 sm:p-5 lg:p-6 flex flex-col gap-5">
+    <main
+      className={`isolate flex-1 p-4 sm:p-5 lg:p-6 flex flex-col gap-5 ${hasWaited ? 'content-enter' : ''}`}
+    >
       <PatientSearchBar
         patients={patients}
         query={searchQuery}
@@ -125,13 +131,15 @@ export default function OpdPage() {
       />
 
       {selectedPatient ? (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(290px,1fr)_minmax(0,2fr)] gap-5 lg:gap-6 items-start">
+        <div
+          key={selectedPatient.id}
+          className="content-enter grid grid-cols-1 lg:grid-cols-[minmax(290px,1fr)_minmax(0,2fr)] gap-5 lg:gap-6 items-start"
+        >
           <div data-opd-column="history" className="contents lg:block min-w-0">
-            <HistoryTimelineRail key={selectedPatient.id} patient={selectedPatient} />
+            <HistoryTimelineRail patient={selectedPatient} />
           </div>
           <div data-opd-column="editor" className="min-w-0">
             <ConsultationComposer
-              key={selectedPatient.id}
               patient={selectedPatient}
               onSaveConsultation={handleSaveConsultation}
             />
@@ -142,11 +150,9 @@ export default function OpdPage() {
           <ReferenceError message={openPatientError} onRetry={retryOpenPatient} />
         </div>
       ) : selectedPatientId ? (
-        <div className="rounded-2xl bg-white shadow-xs p-5">
-          <ReferenceLoading rows={8} />
-        </div>
+        <PatientSkeleton />
       ) : (
-        <div className="flex-1 min-h-72 flex flex-col items-center justify-center gap-3 text-center">
+        <div className="content-enter flex-1 min-h-72 flex flex-col items-center justify-center gap-3 text-center">
           <span className="w-14 h-14 rounded-full bg-brand-primary-container text-brand-primary-dark flex items-center justify-center">
             <Stethoscope className="w-7 h-7" />
           </span>

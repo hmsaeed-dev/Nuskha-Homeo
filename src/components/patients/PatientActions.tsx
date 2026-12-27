@@ -4,11 +4,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { Patient } from '@/types';
 import { usePatientsContext } from '@/context/PatientsContext';
+import { MenuPanel } from '@/components/motion';
 import { ConfirmDialog } from '@/components/ui/modal';
 import { EditPatientModal } from './EditPatientModal';
 
 const BUTTON_CLASS =
-  'p-2 rounded-lg bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white';
+  'p-2 rounded-lg bg-white/15 hover:bg-white/25 text-white press cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white';
 
 /**
  * Edit and delete for the open patient, shown on their dark banner. Delete sits
@@ -83,29 +84,23 @@ export const PatientActions: React.FC<{ patient: Patient }> = ({ patient }) => {
         >
           <MoreHorizontal className="w-4 h-4" />
         </button>
-        {isMenuOpen && (
-          <div
-            role="menu"
-            aria-label="Patient actions"
-            className="absolute right-0 top-full mt-1 z-30 w-44 rounded-xl border border-border-subtle bg-white p-1 shadow-lg"
+        <MenuPanel isOpen={isMenuOpen} label="Patient actions" className="w-44">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              // Focus the trigger first, so closing the popup returns to it.
+              triggerRef.current?.focus();
+              setIsMenuOpen(false);
+              setDeleteError(null);
+              setIsDeleteOpen(true);
+            }}
+            className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-reaction-aggravated hover:bg-reaction-aggravated-container transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-reaction-aggravated"
           >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                // Focus the trigger first, so closing the popup returns to it.
-                triggerRef.current?.focus();
-                setIsMenuOpen(false);
-                setDeleteError(null);
-                setIsDeleteOpen(true);
-              }}
-              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-reaction-aggravated hover:bg-reaction-aggravated-container transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-reaction-aggravated"
-            >
-              <Trash2 className="w-3.5 h-3.5 shrink-0" />
-              Delete patient
-            </button>
-          </div>
-        )}
+            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+            Delete patient
+          </button>
+        </MenuPanel>
       </div>
 
       <EditPatientModal
@@ -122,7 +117,8 @@ export const PatientActions: React.FC<{ patient: Patient }> = ({ patient }) => {
         title="Delete this patient?"
         subtitle={`${patient.fullName} · ${patient.mrn}`}
         message="The patient and their consultation history will no longer appear anywhere in Nuskha."
-        confirmLabel={isDeleting ? 'Deleting…' : 'Delete Patient'}
+        confirmLabel="Delete Patient"
+        busyLabel="Deleting…"
         isBusy={isDeleting}
         error={deleteError}
       />
