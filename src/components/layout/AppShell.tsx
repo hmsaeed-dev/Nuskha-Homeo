@@ -36,6 +36,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     const patient = await registerPatient(data);
     setSearchQuery('');
     setFocusedVisitId(null);
+    window.scrollTo({ top: 0 });
     if (!isOpd) router.push('/');
     return patient;
   };

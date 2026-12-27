@@ -88,7 +88,12 @@ export const PatientSearchBar: React.FC<PatientSearchBarProps> = ({
     }`;
 
   return (
-    <div className="flex items-center gap-3" data-opd-column="patients">
+    // Sticks right under the header. The background, and the strip above it, hide
+    // the page as it scrolls behind the gaps and the header's rounded corners.
+    <div
+      className="sticky top-17 z-40 -mx-1 px-1 -my-3 py-3 flex items-center gap-3 bg-brand-surface before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-brand-surface"
+      data-opd-column="patients"
+    >
       <div
         className="relative flex-1 min-w-0"
         onBlur={(event) => {

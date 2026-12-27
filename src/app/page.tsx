@@ -61,6 +61,7 @@ export default function OpdPage() {
     setSelectedPatientId(patient.id);
     setFocusedVisitId(null);
     setSearchQuery('');
+    window.scrollTo({ top: 0 });
   };
 
   // With nobody selected, the doctor can start typing straight away
@@ -77,6 +78,7 @@ export default function OpdPage() {
     if (saved) {
       searchInputRef.current?.focus();
       searchInputRef.current?.select();
+      window.scrollTo({ top: 0 });
     }
     return saved;
   };
@@ -106,7 +108,7 @@ export default function OpdPage() {
   }
 
   return (
-    <main className="content-reveal flex-1 p-4 sm:p-5 lg:p-6 flex flex-col gap-5">
+    <main className="content-reveal isolate flex-1 p-4 sm:p-5 lg:p-6 flex flex-col gap-5">
       <PatientSearchBar
         patients={patients}
         query={searchQuery}

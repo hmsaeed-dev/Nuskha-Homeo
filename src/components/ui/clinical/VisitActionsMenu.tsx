@@ -20,6 +20,9 @@ import {
   scaleInitial,
 } from "@/lib/motion";
 
+/** How long the menu waits after the mouse leaves, so it can be reached. */
+const HOVER_CLOSE_DELAY_MS = 300;
+
 interface VisitActionsMenuProps {
   visit: PastVisit;
   patient: Patient;
@@ -40,30 +43,49 @@ export const VisitActionsMenu: React.FC<VisitActionsMenuProps> = ({
   visit,
   patient,
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  // Hovering previews the menu; a click keeps it open until it is dismissed.
+  const [openedBy, setOpenedBy] = useState<"hover" | "click" | null>(null);
+  const isOpen = openedBy !== null;
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const { audioChimeEnabled, clinicConfig } = useSettingsContext();
   const shouldReduceMotion = useReducedMotion() ?? false;
 
+  const cancelClose = () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = null;
+  };
+  const close = () => {
+    cancelClose();
+    setOpenedBy(null);
+  };
+
+  useEffect(() => cancelClose, []);
+
+  // Only a click moves focus, so passing the mouse over never interrupts typing.
+  useEffect(() => {
+    if (openedBy !== "click") return;
+    containerRef.current
+      ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
+      ?.focus();
+  }, [openedBy]);
+
   useEffect(() => {
     if (!isOpen) return;
 
-    const firstItem = containerRef.current?.querySelector<HTMLButtonElement>(
-      '[role="menuitem"]'
-    );
-    firstItem?.focus();
-
     const handlePointer = (event: MouseEvent) => {
       if (!containerRef.current?.contains(event.target as Node)) {
-        setIsOpen(false);
+        setOpenedBy(null);
       }
     };
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
-        setIsOpen(false);
-        triggerRef.current?.focus();
+        setOpenedBy(null);
+        if (containerRef.current?.contains(document.activeElement)) {
+          triggerRef.current?.focus();
+        }
       }
     };
 
@@ -99,8 +121,20 @@ export const VisitActionsMenu: React.FC<VisitActionsMenuProps> = ({
 		<div
 			ref={containerRef}
 			className="relative shrink-0"
-			onMouseEnter={() => setIsOpen(true)}
-			onMouseLeave={() => setIsOpen(false)}
+			onMouseEnter={() => {
+				cancelClose();
+				setOpenedBy((current) => current ?? "hover");
+			}}
+			onMouseLeave={() => {
+				cancelClose();
+				closeTimerRef.current = setTimeout(
+					() =>
+						setOpenedBy((current) =>
+							current === "hover" ? null : current,
+						),
+					HOVER_CLOSE_DELAY_MS,
+				);
+			}}
 			onClick={(e) => e.stopPropagation()}
 		>
 			<button
@@ -109,7 +143,11 @@ export const VisitActionsMenu: React.FC<VisitActionsMenuProps> = ({
 				aria-label="Visit actions"
 				aria-haspopup="menu"
 				aria-expanded={isOpen}
-				onClick={() => setIsOpen((open) => !open)}
+				onClick={() =>
+					setOpenedBy((current) =>
+						current === "click" ? null : "click",
+					)
+				}
 				onKeyDown={(event) => {
 					if (event.key === "Enter" || event.key === " ") {
 						event.stopPropagation();
@@ -180,7 +218,7 @@ export const VisitActionsMenu: React.FC<VisitActionsMenuProps> = ({
 									role="menuitem"
 									onClick={() => {
 										action.run();
-										setIsOpen(false);
+										close();
 									}}
 									className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-content-primary hover:bg-brand-surface hover:text-brand-primary transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary"
 								>
