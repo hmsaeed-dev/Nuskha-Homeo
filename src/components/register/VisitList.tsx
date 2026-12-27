@@ -6,7 +6,7 @@ import { AnimatePresence } from 'motion/react';
 import { ArrowUpRight, ChevronDown, Printer } from 'lucide-react';
 import { Collapse } from '@/components/motion';
 import { Button } from '@/components/ui/Button';
-import { REACTION_ICONS } from '@/components/ui/clinical/reactionIcons';
+import { REACTION_EDGE_CLASS, REACTION_ICONS } from '@/components/ui/clinical';
 import { ReferenceEmpty } from '@/components/medicines/ReferenceMessage';
 import { isRegistrationOnly } from '@/constants/clinical';
 import { getFeeStatusMeta, getReactionMeta } from '@/constants/vocab';
@@ -95,7 +95,7 @@ const VisitDetails: React.FC<{ visit: RegisterVisit; onOpenVisit?: OpenVisit }> 
   ].filter(Boolean);
 
   return (
-    <div className="flex flex-col gap-3 pl-17 pr-4 pt-1 pb-5">
+    <div className="flex flex-col gap-3 pl-27 pr-4 pt-1 pb-5">
       <p className="max-w-prose text-sm leading-relaxed text-content-primary">
         {isRegistrationOnly(visit)
           ? 'Registered, but no consultation was recorded.'
@@ -155,14 +155,21 @@ const VisitRow: React.FC<VisitRowProps> = ({ visit, isOpen, onToggle, onOpenVisi
   const isDue = visit.feeStatus === 'Due';
 
   return (
-    <li>
+    <li className="relative">
+      {/* The same edge as a history card. It runs the full height, open or closed. */}
+      <span
+        aria-hidden="true"
+        className={`absolute z-10 left-0 inset-y-1 w-9 rounded-lg flex justify-center pt-4 pointer-events-none ${REACTION_EDGE_CLASS[visit.reaction]}`}
+      >
+        <ReactionIcon className="w-4.5 h-4.5" strokeWidth={2.5} />
+      </span>
       <button
         type="button"
         data-visit-row={visit.id}
         aria-expanded={isOpen}
         aria-controls={isOpen ? detailsId : undefined}
         onClick={onToggle}
-        className={`w-full grid grid-cols-[2.5rem_minmax(0,1fr)_auto_1rem] md:grid-cols-[2.5rem_minmax(0,1.1fr)_7rem_minmax(0,1.4fr)_6rem_1rem] items-center gap-x-4 gap-y-1 px-3 py-3 text-left text-sm rounded-xl hover:bg-brand-surface transition-colors cursor-pointer ${ROW_FOCUS}`}
+        className={`w-full grid grid-cols-[2.5rem_minmax(0,1fr)_auto_1rem] md:grid-cols-[2.5rem_minmax(0,1.1fr)_7rem_minmax(0,1.4fr)_6rem_1rem] items-center gap-x-4 gap-y-1 pl-13 pr-3 py-3 text-left text-sm rounded-xl hover:bg-brand-surface transition-colors cursor-pointer ${ROW_FOCUS}`}
       >
         <span className="tabular-nums text-content-secondary">
           <span className="sr-only">Token </span>
@@ -179,9 +186,8 @@ const VisitRow: React.FC<VisitRowProps> = ({ visit, isOpen, onToggle, onOpenVisi
         {/* Below the name on a narrow window, columns of their own on a wide one. */}
         <span className="col-start-2 col-span-3 row-start-2 min-w-0 flex flex-col gap-0.5 md:contents">
           <span
-            className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap ${reaction.labelActiveClass}`}
+            className={`text-xs font-bold whitespace-nowrap ${reaction.labelActiveClass}`}
           >
-            <ReactionIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
             {reaction.label}
           </span>
           <span

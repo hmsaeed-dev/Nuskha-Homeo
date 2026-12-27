@@ -2,19 +2,11 @@
 
 import React from 'react';
 import { Droplet, Pill } from 'lucide-react';
-import type { PastVisit, Patient, PrescriptionItem, ReactionType } from '@/types';
+import type { PastVisit, Patient, PrescriptionItem } from '@/types';
 import { isRegistrationOnly } from '@/constants/clinical';
 import { getFeeStatusMeta, getReactionMeta } from '@/constants/vocab';
-import { REACTION_ICONS, VisitActionsMenu } from '@/components/ui/clinical';
+import { REACTION_EDGE_CLASS, REACTION_ICONS, VisitActionsMenu } from '@/components/ui/clinical';
 import { formatCurrency } from '@/utils/formatters';
-
-/** The card's edge carries the outcome. A first visit has none, so it is neutral. */
-const EDGE_CLASS: Record<ReactionType, string> = {
-  Decline: 'bg-reaction-aggravated-container text-reaction-aggravated',
-  'No Change': 'bg-reaction-stable-container text-reaction-stable',
-  Improved: 'bg-reaction-improved-container text-reaction-improved',
-  'First Visit': 'bg-brand-surface-subtle text-brand-primary',
-};
 
 interface VisitCardProps {
   visit: PastVisit;
@@ -71,7 +63,7 @@ export const VisitCard: React.FC<VisitCardProps> = ({
     >
       <div
         title={outcome}
-        className={`w-11 shrink-0 rounded-l-2xl flex justify-center pt-4 ${EDGE_CLASS[visit.reaction]}`}
+        className={`w-11 shrink-0 rounded-l-2xl flex justify-center pt-4 ${REACTION_EDGE_CLASS[visit.reaction]}`}
       >
         <OutcomeIcon role="img" aria-label={outcome} className="w-5 h-5" strokeWidth={2.5} />
       </div>
