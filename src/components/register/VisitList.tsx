@@ -159,7 +159,9 @@ const VisitRow: React.FC<VisitRowProps> = ({ visit, isOpen, onToggle, onOpenVisi
       {/* The same edge as a history card. It runs the full height, open or closed. */}
       <span
         aria-hidden="true"
-        className={`absolute z-10 left-0 inset-y-1 w-9 rounded-lg flex justify-center pt-4 pointer-events-none ${REACTION_EDGE_CLASS[visit.reaction]}`}
+        title={reaction.label}
+        onClick={onToggle}
+        className={`absolute z-10 left-0 inset-y-1 w-9 rounded-lg flex justify-center pt-4 cursor-pointer ${REACTION_EDGE_CLASS[visit.reaction]}`}
       >
         <ReactionIcon className="w-4.5 h-4.5" strokeWidth={2.5} />
       </span>
@@ -169,11 +171,12 @@ const VisitRow: React.FC<VisitRowProps> = ({ visit, isOpen, onToggle, onOpenVisi
         aria-expanded={isOpen}
         aria-controls={isOpen ? detailsId : undefined}
         onClick={onToggle}
-        className={`w-full grid grid-cols-[2.5rem_minmax(0,1fr)_auto_1rem] md:grid-cols-[2.5rem_minmax(0,1.1fr)_7rem_minmax(0,1.4fr)_6rem_1rem] items-center gap-x-4 gap-y-1 pl-13 pr-3 py-3 text-left text-sm rounded-xl hover:bg-brand-surface transition-colors cursor-pointer ${ROW_FOCUS}`}
+        className={`w-full grid grid-cols-[2.5rem_minmax(0,1fr)_auto_1rem] md:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1.4fr)_6rem_1rem] items-center gap-x-4 gap-y-1 pl-13 pr-3 py-3 text-left text-sm rounded-xl hover:bg-brand-surface transition-colors cursor-pointer ${ROW_FOCUS}`}
       >
         <span className="tabular-nums text-content-secondary">
           <span className="sr-only">Token </span>
           {visit.tokenNo}
+          <span className="sr-only">, {reaction.label}</span>
         </span>
         <span className="min-w-0">
           <span className="block truncate font-bold text-content-primary">
@@ -183,18 +186,13 @@ const VisitRow: React.FC<VisitRowProps> = ({ visit, isOpen, onToggle, onOpenVisi
             {visit.age} Y · {visit.relationType} {visit.relativeName}
           </span>
         </span>
-        {/* Below the name on a narrow window, columns of their own on a wide one. */}
-        <span className="col-start-2 col-span-3 row-start-2 min-w-0 flex flex-col gap-0.5 md:contents">
-          <span
-            className={`text-xs font-bold whitespace-nowrap ${reaction.labelActiveClass}`}
-          >
-            {reaction.label}
-          </span>
-          <span
-            className={`truncate ${medicines ? 'text-content-primary' : 'text-content-secondary'}`}
-          >
-            {medicines || (visit.awaitingConsultation ? 'Waiting to be seen' : 'No medicine')}
-          </span>
+        {/* Below the name on a narrow window. */}
+        <span
+          className={`truncate max-md:col-start-2 max-md:col-span-3 max-md:row-start-2 ${
+            medicines ? 'text-content-primary' : 'text-content-secondary'
+          }`}
+        >
+          {medicines || (visit.awaitingConsultation ? 'Waiting to be seen' : 'No medicine')}
         </span>
         <span className="text-right whitespace-nowrap tabular-nums">
           {visit.feeStatus === 'Free' ? (
