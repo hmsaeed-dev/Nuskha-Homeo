@@ -83,6 +83,7 @@ export interface Patient extends PatientSummary {
 /** A visit in the register, beside the details of the patient who made it. */
 export interface RegisterVisit extends PastVisit {
   clinicDate: string;
+  mrn: string;
   patientName: string;
   relationType: RelationType;
   relativeName: string;
@@ -90,6 +91,20 @@ export interface RegisterVisit extends PastVisit {
   phone: string;
   age: number;
   gender: Gender;
+}
+
+/** Everything one patient still owes, across all their visits. */
+export interface PatientDues {
+  patientId: string;
+  patientName: string;
+  relationType: RelationType;
+  relativeName: string;
+  locality: string;
+  phone: string;
+  visitCount: number;
+  total: number;
+  /** Display date of the oldest unpaid visit, or "Today". */
+  oldestDate: string;
 }
 
 export interface DemographicStyle {

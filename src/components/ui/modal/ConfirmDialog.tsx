@@ -15,11 +15,13 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   /** Shown on the confirm button while busy. */
   busyLabel?: string;
+  /** `danger` for what cannot be undone, `brand` for the rest. */
+  tone?: 'danger' | 'brand';
   isBusy?: boolean;
   error?: string | null;
 }
 
-/** Asks before something that is hard to undo. Cancel is focused first. */
+/** Asks before something that matters. Cancel is focused first. */
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   isOpen,
   onClose,
@@ -30,6 +32,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   message,
   confirmLabel,
   busyLabel = 'Working…',
+  tone = 'danger',
   isBusy = false,
   error,
 }) => (
@@ -40,7 +43,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     subtitle={subtitle}
     icon={icon}
     size="sm"
-    tone="danger"
+    tone={tone}
     isBusy={isBusy}
   >
     <ModalBody className="gap-4">
@@ -52,7 +55,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         Cancel
       </Button>
       <StatefulButton
-        variant="danger"
+        variant={tone === 'danger' ? 'danger' : 'primary'}
         status={isBusy ? 'loading' : 'idle'}
         loadingLabel={busyLabel}
         onClick={onConfirm}

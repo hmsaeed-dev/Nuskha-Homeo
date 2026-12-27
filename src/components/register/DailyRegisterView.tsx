@@ -2,26 +2,20 @@
 
 import React, { useState, useMemo } from 'react';
 import {
-  Search,
   ChevronLeft,
   ChevronRight,
-  Download,
   TrendingUp,
-  Droplet,
-  Pill,
   Award,
   CircleDollarSign,
   Users,
-  ArrowUpRight,
   type LucideIcon,
 } from 'lucide-react';
-import { Button, FOCUS_RING, fieldClass } from '@/components/ui/Button';
+import { FOCUS_RING } from '@/components/ui/Button';
 import { ReactionType, RegisterVisit } from '@/types';
 import { getDemographicCohort } from '@/utils/demographics';
 import { useSettingsContext } from '@/context/SettingsContext';
 import { getFeeStatusMeta, getReactionMeta, REACTIONS } from '@/constants/vocab';
-import { formatCurrency, formatDate } from '@/utils/formatters';
-import { downloadCsv } from '@/utils/csv';
+import { formatCount, formatCurrency, formatDate } from '@/utils/formatters';
 import { useVisits, VisitRange } from '@/hooks/useVisits';
 import { ReferenceError } from '@/components/medicines/ReferenceMessage';
 import {
@@ -29,15 +23,15 @@ import {
   INDICATOR_HOST,
   IndicatorGroup,
   RollingNumber,
-  StaggerItem,
 } from '@/components/motion';
 import { RegisterSkeleton } from './RegisterSkeleton';
+import { VisitLog } from './VisitLog';
+import type { OpenVisit } from './VisitList';
 
 type TimeHorizon = 'daily' | 'weekly' | 'monthly' | 'yearly';
-type OutcomeFilter = 'all' | 'dues' | ReactionType;
 
 interface DailyRegisterViewProps {
-  onOpenVisit?: (patientId: string, visitId: string) => void;
+  onOpenVisit?: OpenVisit;
 }
 
 /** One period's visits, with the period they belong to. */
@@ -106,11 +100,6 @@ function getPeriodLabel(horizon: TimeHorizon, date: Date): string {
   return `Year ${date.getFullYear()}`;
 }
 
-/** The marker behind the chosen filter. */
-const FilterMarker: React.FC = () => (
-  <ActiveIndicator className="bg-brand-primary" />
-);
-
 const COHORTS = [
   { key: 'male', label: 'Men', color: 'var(--chart-1)' },
   { key: 'female', label: 'Women', color: 'var(--chart-2)' },
@@ -120,25 +109,12 @@ const COHORTS = [
 
 const DONUT_RADIUS = 38;
 
-/** Above this many visits in the period, filtering swaps the rows at once. */
-const MAX_ANIMATED_VISITS = 100;
-
-const countOf = (count: number, singular: string) =>
-  `${count.toLocaleString('en-US')} ${count === 1 ? singular : `${singular}s`}`;
-
 /** Tallest a column can be, h-53: the h-60 chart, less room for its number. */
 const COLUMN_HEIGHT = 212;
 const COLUMN_MIN_HEIGHT = 4;
 
 const CHART_TRANSITION =
   'duration-(--motion-chart) ease-enter motion-reduce:transition-none';
-
-const filterPillClass = (isActive: boolean) =>
-  `h-9 px-3 rounded-xl text-xs font-semibold tabular-nums press cursor-pointer ${INDICATOR_HOST} ${FOCUS_RING} ${
-    isActive
-      ? 'text-white'
-      : 'text-content-secondary hover:bg-brand-surface hover:text-content-primary'
-  }`;
 
 interface KpiCardProps {
   label: string;
@@ -200,12 +176,9 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
   // Active Horizon: Daily, Weekly, Monthly, Yearly
   const [timeHorizon, setTimeHorizon] = useState<TimeHorizon>('daily');
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
-  const [filterText, setFilterText] = useState('');
-  const [outcomeFilter, setOutcomeFilter] = useState<OutcomeFilter>('all');
-  const [tokenSortAsc, setTokenSortAsc] = useState<boolean>(true);
 
   // Only the period on screen is read, however many years are recorded.
-  const { visits, error, isLoading, retry } = useVisits(getPeriod(timeHorizon, selectedDate));
+  const { visits, error, isLoading, retry, markPaid } = useVisits(getPeriod(timeHorizon, selectedDate));
   // While another period is read the last one stays, faded, instead of the page
   // going blank. Everything below describes `report`, never the period asked for.
   const [lastReport, setLastReport] = useState<Report | null>(null);
@@ -408,75 +381,6 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
     return max;
   }, [chartBars]);
 
-  // Filtered and sorted visits for the consultation ledger
-  const filteredVisits = useMemo(() => {
-    const list = horizonVisits.filter((v) => {
-      // Search text filter
-      const matchesSearch =
-        v.patientName.toLowerCase().includes(filterText.toLowerCase()) ||
-        v.relation.toLowerCase().includes(filterText.toLowerCase()) ||
-        v.locality.toLowerCase().includes(filterText.toLowerCase()) ||
-        v.prescriptions.some((rx) => rx.remedy.toLowerCase().includes(filterText.toLowerCase()));
-
-      if (!matchesSearch) return false;
-
-      // Outcome tag filter
-      if (outcomeFilter === 'all') return true;
-      if (outcomeFilter === 'dues') return v.feeStatus === 'Due';
-      return v.reaction === outcomeFilter;
-    });
-
-    return [...list].sort((a, b) => {
-      if (report.horizon === 'daily') {
-        return tokenSortAsc ? a.tokenNo - b.tokenNo : b.tokenNo - a.tokenNo;
-      }
-      const dateDiff = b.parsedDate.getTime() - a.parsedDate.getTime();
-      if (dateDiff !== 0) return dateDiff;
-      return tokenSortAsc ? a.tokenNo - b.tokenNo : b.tokenNo - a.tokenNo;
-    });
-  }, [horizonVisits, filterText, outcomeFilter, report.horizon, tokenSortAsc]);
-
-  // Animating rows doubles the time a filter takes on a long table.
-  const areRowsAnimated = horizonVisits.length <= MAX_ANIMATED_VISITS;
-
-  // Export consultation log to CSV
-  const handleExportCSV = () => {
-    const headers = [
-      'Token No',
-      'Date',
-      'Patient Name',
-      'Relation',
-      'Age',
-      'Gender',
-      'Locality',
-      'Phone',
-      'Reaction',
-      'Prescriptions',
-      'Fee',
-      'Fee Status',
-    ];
-
-    const rows = filteredVisits.map((v) => [
-      v.tokenNo,
-      v.date,
-      `"${v.patientName}"`,
-      `"${v.relation}"`,
-      v.age,
-      v.gender,
-      `"${v.locality}"`,
-      v.phone,
-      v.reaction,
-      `"${v.prescriptions.map((rx) => `${rx.remedy} ${rx.potency}`).join('; ')}"`,
-      v.fee,
-      v.feeStatus,
-    ]);
-
-    downloadCsv(
-      `nuskha-${report.horizon}-register-${report.date.toISOString().split('T')[0]}.csv`,
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n')
-    );
-  };
-
   return (
     <div className="flex flex-col gap-5">
       {/* Period: the same switch as the Medicines tab, with the dates beside it. */}
@@ -567,7 +471,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
           label="Patients Seen"
           icon={Users}
           value={metrics.totalPatients}
-          note={`${metrics.firstVisitCount} new · ${countOf(metrics.totalPatients - metrics.firstVisitCount, 'follow-up')}`}
+          note={`${metrics.firstVisitCount} new · ${formatCount(metrics.totalPatients - metrics.firstVisitCount, 'follow-up')}`}
         />
         <KpiCard
           label="Revenue & Fees"
@@ -669,7 +573,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
               Outcomes &amp; Demographics
             </h2>
             <span className="shrink-0 text-xs font-medium tabular-nums text-content-secondary">
-              {countOf(metrics.totalPatients, 'consultation')}
+              {formatCount(metrics.totalPatients, 'consultation')}
             </span>
           </div>
 
@@ -733,7 +637,7 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
               <div className="flex items-center justify-between text-xs font-semibold">
                 <span className="text-content-secondary">Patient Demographics</span>
                 <span className="text-xs font-medium tabular-nums text-content-secondary">
-                  {countOf(metrics.totalPatients, 'patient')}
+                  {formatCount(metrics.totalPatients, 'patient')}
                 </span>
               </div>
 
@@ -806,221 +710,13 @@ export const DailyRegisterView: React.FC<DailyRegisterViewProps> = ({
         </article>
       </section>
 
-      {/* ========================================================= */}
-      {/* TIER 3: SEARCH, QUICK FILTERS & CONSULTATION LOG LEDGER   */}
-      {/* ========================================================= */}
-      <section className="rounded-2xl bg-white p-5 sm:p-6 shadow-xs flex flex-col gap-4">
-        {/* Controls Bar: Search + Quick Outcome Filters + Export Button */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Search Box */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-content-secondary absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={filterText}
-              onChange={(e) => setFilterText(e.target.value)}
-              aria-label="Filter consultations"
-              placeholder="Filter by patient, relative, area or remedy"
-              className={`${fieldClass} h-11 pl-10 pr-3.5 rounded-xl text-sm`}
-            />
-          </div>
-
-          {/* Quick Outcome Filter Pills */}
-          <IndicatorGroup
-            role="group"
-            aria-label="Filter by result"
-            className="flex flex-wrap items-center gap-1.5 text-xs"
-          >
-            <button
-              type="button"
-              onClick={() => setOutcomeFilter('all')}
-              aria-pressed={outcomeFilter === 'all'}
-              className={filterPillClass(outcomeFilter === 'all')}
-            >
-              {outcomeFilter === 'all' && <FilterMarker />}
-              All ({horizonVisits.length})
-            </button>
-            {REACTIONS.map((reaction) => (
-              <button
-                key={reaction.value}
-                type="button"
-                onClick={() => setOutcomeFilter(reaction.value as ReactionType)}
-                aria-pressed={outcomeFilter === reaction.value}
-                className={filterPillClass(outcomeFilter === reaction.value)}
-              >
-                {outcomeFilter === reaction.value && <FilterMarker />}
-                {reaction.label} ({metrics.reactionCounts[reaction.value]})
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setOutcomeFilter('dues')}
-              aria-pressed={outcomeFilter === 'dues'}
-              className={filterPillClass(outcomeFilter === 'dues')}
-            >
-              {outcomeFilter === 'dues' && <FilterMarker />}
-              {getFeeStatusMeta('Due').label} (
-              {horizonVisits.filter((v) => v.feeStatus === 'Due').length})
-            </button>
-
-            {/* Export CSV Button */}
-            <Button
-              size="sm"
-              onClick={handleExportCSV}
-              className="ml-auto"
-              title="Download the visits listed below as CSV"
-            >
-              <Download className="w-4 h-4 text-brand-primary" />
-              Export CSV
-            </Button>
-          </IndicatorGroup>
-        </div>
-
-        {/* Ledger Records Table */}
-        <div className="w-full overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
-            <thead className="text-xs text-content-secondary border-b border-border-subtle">
-              <tr>
-                <th
-                  className="px-2 py-1 font-semibold"
-                  aria-sort={tokenSortAsc ? 'ascending' : 'descending'}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setTokenSortAsc((prev) => !prev)}
-                    aria-label="Sort by token"
-                    title="Sort by token"
-                    className={`h-8 px-2 inline-flex items-center gap-1.5 rounded-lg hover:text-brand-primary hover:bg-brand-surface transition-colors cursor-pointer ${FOCUS_RING}`}
-                  >
-                    # <span aria-hidden="true">{tokenSortAsc ? '↑' : '↓'}</span>
-                  </button>
-                </th>
-                <th className="px-4 py-3 font-semibold">Patient &amp; Guardian</th>
-                <th className="px-4 py-3 font-semibold">Date</th>
-                <th className="px-4 py-3 font-semibold">Result</th>
-                <th className="px-4 py-3 font-semibold">Medicines</th>
-                <th className="px-4 py-3 font-semibold text-right">Fee</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-brand-surface-subtle">
-              {filteredVisits.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-content-secondary">
-                    No consultations match in this period
-                  </td>
-                </tr>
-              ) : (
-                filteredVisits.map((item, index) => {
-                  const reactionMeta = getReactionMeta(item.reaction);
-                  const feeStatusMeta = getFeeStatusMeta(item.feeStatus);
-
-                  return (
-                    <StaggerItem
-                      as="tr"
-                      key={item.id}
-                      index={index}
-                      layoutKey={`${outcomeFilter} ${tokenSortAsc}`}
-                      limit={areRowsAnimated ? undefined : 0}
-                      onClick={() => onOpenVisit?.(item.patientId, item.id)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          onOpenVisit?.(item.patientId, item.id);
-                        }
-                      }}
-                      tabIndex={onOpenVisit ? 0 : undefined}
-                      aria-label={
-                        onOpenVisit
-                          ? `Open ${item.patientName}'s ${item.date} consultation in OPD`
-                          : undefined
-                      }
-                      className={`hover:bg-brand-surface transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary ${
-                        onOpenVisit ? 'cursor-pointer group' : ''
-                      }`}
-                    >
-                      {/* Token */}
-                      <td className="px-4 py-3">
-                        <span className="font-semibold tabular-nums text-content-secondary">
-                          #{item.tokenNo}
-                        </span>
-                      </td>
-
-                      {/* Patient Name, Age Chip, Relative & Locality */}
-                      <td className="px-4 py-3">
-                        <div className="font-bold text-content-primary flex items-center gap-1.5">
-                          <span>{item.patientName}</span>
-                          <span
-                            className="text-xs font-medium tabular-nums text-content-secondary"
-                          >
-                            {item.age} Y
-                          </span>
-                          {onOpenVisit && (
-                            <ArrowUpRight className="w-3.5 h-3.5 text-brand-primary opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity" />
-                          )}
-                        </div>
-                        <div className="text-xs text-content-secondary">
-                          {item.relation} · {item.locality}
-                        </div>
-                      </td>
-
-                      {/* Visit Date */}
-                      <td className="px-4 py-3 whitespace-nowrap tabular-nums text-content-secondary">
-                        {item.date}
-                      </td>
-
-                      {/* Reaction Tag */}
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-block whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs ${reactionMeta.badgeClass}`}
-                        >
-                          {reactionMeta.label}
-                        </span>
-                      </td>
-
-                      {/* Prescribed Remedies with Vehicle Icons */}
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {item.prescriptions.map((rx, rIdx) => (
-                            <span
-                              key={rIdx}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-brand-surface text-content-primary font-medium text-xs"
-                            >
-                              {rx.vehicle.toLowerCase().includes('drop') ? (
-                                <Droplet className="w-3 h-3 text-brand-primary" />
-                              ) : (
-                                <Pill className="w-3 h-3 text-brand-primary" />
-                              )}
-                              <span>{rx.remedy}</span>
-                              <span className="text-brand-primary font-bold">
-                                {rx.potency}
-                              </span>
-                            </span>
-                          ))}
-                          {item.durationDays && (
-                            <span className="text-xs tabular-nums text-content-secondary">
-                              {item.durationDays} days
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Fee and Payment Status */}
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <div className="font-semibold tabular-nums text-content-primary">
-                          {formatCurrency(item.fee, clinicConfig.currency)}
-                        </div>
-                        <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-xs ${feeStatusMeta.badgeClass}`}>
-                          {feeStatusMeta.label}
-                        </span>
-                      </td>
-                    </StaggerItem>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <VisitLog
+        visits={report.visits}
+        period={report.horizon}
+        periodStart={getPeriod(report.horizon, report.date).from}
+        onDuesPaid={markPaid}
+        onOpenVisit={onOpenVisit}
+      />
       </div>
       )}
     </div>

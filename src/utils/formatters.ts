@@ -7,6 +7,11 @@ export function formatCurrency(amount: number, currency: string): string {
   return `${currency} ${amount.toLocaleString()}`;
 }
 
+/** "1 visit", "2 visits". */
+export function formatCount(count: number, singular: string): string {
+  return `${count.toLocaleString('en-US')} ${count === 1 ? singular : `${singular}s`}`;
+}
+
 /**
  * Date formatter for clinic sessions.
  */

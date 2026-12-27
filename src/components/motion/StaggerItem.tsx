@@ -4,7 +4,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { fadeSlide, enterTransition, layoutTransition, STAGGER } from '@/lib/motion';
 
-const MOTION_TAGS = { div: motion.div, li: motion.li, tr: motion.tr };
+const MOTION_TAGS = { div: motion.div, li: motion.li };
 
 interface StaggerItemProps extends React.HTMLAttributes<HTMLElement> {
   as?: keyof typeof MOTION_TAGS;

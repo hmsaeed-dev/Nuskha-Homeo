@@ -8,6 +8,7 @@ import {
   Gender,
   PastVisit,
   Patient,
+  PatientDues,
   PatientSummary,
   PrescriptionItem,
   ReactionType,
@@ -279,10 +280,10 @@ export async function listVisits(range: { from?: string; to?: string }): Promise
     const [visitsRes, prescriptionsRes] = await Promise.all([
       newRequest().query<
         VisitRow &
-          Omit<PatientRow, 'id' | 'public_id' | 'mrn'> & { patient_public_id: string }
+          Omit<PatientRow, 'id' | 'public_id'> & { patient_public_id: string }
       >(`
         SELECT ${VISIT_COLUMNS},
-               p.public_id AS patient_public_id, p.full_name, p.relation_type, p.relative_name,
+               p.public_id AS patient_public_id, p.mrn, p.full_name, p.relation_type, p.relative_name,
                p.age, p.gender, p.phone, p.locality
         FROM dbo.visits v
         INNER JOIN dbo.patients p ON p.id = v.patient_id
@@ -301,6 +302,7 @@ export async function listVisits(range: { from?: string; to?: string }): Promise
     const rxByVisitId = groupPrescriptions(prescriptionsRes.recordset);
     return visitsRes.recordset.map((row) => ({
       ...toPastVisit(row, row.patient_public_id, rxByVisitId.get(row.id) ?? [], clinicDay),
+      mrn: row.mrn,
       patientName: row.full_name,
       relationType: row.relation_type,
       relativeName: row.relative_name,
@@ -308,6 +310,44 @@ export async function listVisits(range: { from?: string; to?: string }): Promise
       phone: row.phone,
       age: row.age,
       gender: row.gender,
+    }));
+  });
+}
+
+/** Everyone who owes money, whoever has waited longest first. */
+export async function listDues(): Promise<PatientDues[]> {
+  return readPatiently(async () => {
+    const pool = await getPool();
+    const timeZone = await getClinicTimezone(pool);
+    const res = await pool.request().query<
+      Pick<
+        PatientRow,
+        'public_id' | 'full_name' | 'relation_type' | 'relative_name' | 'locality' | 'phone'
+      > & { visit_count: number; total: number; oldest_clinic_date: Date }
+    >(`
+      SELECT p.public_id, p.full_name, p.relation_type, p.relative_name, p.locality, p.phone,
+             owed.visit_count, owed.total, owed.oldest_clinic_date
+      FROM (
+        SELECT patient_id, COUNT(*) AS visit_count, SUM(fee) AS total,
+               MIN(clinic_date) AS oldest_clinic_date
+        FROM dbo.visits
+        WHERE fee_status = 'Due' AND fee > 0
+        GROUP BY patient_id
+      ) owed
+      INNER JOIN dbo.patients p ON p.id = owed.patient_id
+      WHERE p.archived_at IS NULL
+      ORDER BY owed.oldest_clinic_date, p.id
+    `);
+    return res.recordset.map((row) => ({
+      patientId: row.public_id,
+      patientName: row.full_name,
+      relationType: row.relation_type,
+      relativeName: row.relative_name,
+      locality: row.locality,
+      phone: row.phone,
+      visitCount: row.visit_count,
+      total: Number(row.total),
+      oldestDate: formatLastVisitLabel(toIsoDateOnly(row.oldest_clinic_date), timeZone),
     }));
   });
 }

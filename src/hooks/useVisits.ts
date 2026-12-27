@@ -44,11 +44,26 @@ export function useVisits({ from, to }: VisitRange) {
   }, [from, to, key]);
 
   const retry = useCallback(() => setAttempt((count) => count + 1), []);
+  /** Shows a patient's dues as paid, once the server has confirmed it. */
+  const markPaid = useCallback((patientId: string) => {
+    setResult(
+      (prev) =>
+        prev && {
+          ...prev,
+          visits: prev.visits.map((visit) =>
+            visit.patientId === patientId && visit.feeStatus === 'Due'
+              ? { ...visit, feeStatus: 'Paid' }
+              : visit
+          ),
+        }
+    );
+  }, []);
   const current = result?.key === key ? result : null;
   return {
     visits: current?.visits ?? NO_VISITS,
     error: current?.error ?? null,
     isLoading: current === null,
     retry,
+    markPaid,
   };
 }

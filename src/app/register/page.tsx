@@ -9,9 +9,9 @@ function RegisterContent() {
   const router = useRouter();
   const { setSelectedPatientId, setFocusedVisitId } = usePatientsContext();
 
-  const handleOpenVisit = (patientId: string, visitId: string) => {
+  const handleOpenVisit = (patientId: string, visitId?: string) => {
     setSelectedPatientId(patientId);
-    setFocusedVisitId(visitId);
+    setFocusedVisitId(visitId ?? null);
     router.push('/');
   };
 
