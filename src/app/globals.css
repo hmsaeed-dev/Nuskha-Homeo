@@ -37,6 +37,8 @@
   --content-muted: #384c47;
   --border-subtle: #b6cac4;
   --border-strong: #5d746e;
+  /* Outline of anything that can be filled in: 3:1 on white. */
+  --border-field: #7d938c;
 
   /* Clinical Reaction States (Deep Saturation on High Contrast Containers) */
   --reaction-improved: #0c5734;
@@ -45,48 +47,30 @@
   --reaction-stable-container: #fde0ba;
   --reaction-aggravated: #a01010;
   --reaction-aggravated-container: #ffd5d0;
+  --reaction-aggravated-hover: #7a0c0c;
   --reaction-new: #074a66;
   --reaction-new-container: #cbe9f7;
   --reaction-first: #075247;
   --reaction-first-container: #d2ebe4;
 
-  /* Demographic Cohorts: Unified Brand Hero Green */
-  --demo-male: var(--brand-primary);
-  --demo-male-container: var(--brand-primary-container);
-  --demo-male-dark: var(--brand-primary-dark);
-  --demo-male-selected: var(--brand-primary);
-  --demo-male-hover: var(--brand-primary-hover);
-  --demo-male-accent: var(--brand-primary-light);
-  --demo-male-text: var(--brand-primary-dark);
-
-  --demo-female: var(--brand-primary);
-  --demo-female-container: var(--brand-primary-container);
-  --demo-female-dark: var(--brand-primary-dark);
-  --demo-female-selected: var(--brand-primary);
-  --demo-female-hover: var(--brand-primary-hover);
-  --demo-female-accent: var(--brand-primary-light);
-  --demo-female-text: var(--brand-primary-dark);
-
-  --demo-child: var(--brand-primary);
-  --demo-child-container: var(--brand-primary-container);
-  --demo-child-dark: var(--brand-primary-dark);
-  --demo-child-selected: var(--brand-primary);
-  --demo-child-hover: var(--brand-primary-hover);
-  --demo-child-accent: var(--brand-primary-light);
-  --demo-child-text: var(--brand-primary-dark);
-
-  --demo-senior: var(--brand-primary);
-  --demo-senior-container: var(--brand-primary-container);
-  --demo-senior-dark: var(--brand-primary-dark);
-  --demo-senior-selected: var(--brand-primary);
-  --demo-senior-hover: var(--brand-primary-hover);
-  --demo-senior-accent: var(--brand-primary-light);
-  --demo-senior-text: var(--brand-primary-dark);
+  /* Motion. The same values are in lib/motion.ts; change both together. */
+  --motion-micro: 150ms;
+  --motion-component: 200ms;
+  --motion-content: 240ms;
+  --motion-modal: 300ms;
+  --motion-modal-exit: 200ms;
+  --motion-chart: 400ms;
 }
 
 @theme {
+  /* Easing. `transition-*` classes already default to 150ms and ease-standard. */
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+
   --color-brand-primary: var(--brand-primary);
   --color-brand-primary-hover: var(--brand-primary-hover);
+  --color-brand-primary-light: var(--brand-primary-light);
   --color-brand-primary-container: var(--brand-primary-container);
   --color-brand-primary-dark: var(--brand-primary-dark);
   --color-brand-secondary: var(--brand-secondary);
@@ -101,6 +85,7 @@
   --color-content-muted: var(--content-muted);
   --color-border-subtle: var(--border-subtle);
   --color-border-strong: var(--border-strong);
+  --color-border-field: var(--border-field);
 
   --color-reaction-improved: var(--reaction-improved);
   --color-reaction-improved-container: var(--reaction-improved-container);
@@ -108,128 +93,39 @@
   --color-reaction-stable-container: var(--reaction-stable-container);
   --color-reaction-aggravated: var(--reaction-aggravated);
   --color-reaction-aggravated-container: var(--reaction-aggravated-container);
+  --color-reaction-aggravated-hover: var(--reaction-aggravated-hover);
   --color-reaction-new: var(--reaction-new);
   --color-reaction-new-container: var(--reaction-new-container);
   --color-reaction-first: var(--reaction-first);
   --color-reaction-first-container: var(--reaction-first-container);
-
-  --color-demo-male: var(--demo-male);
-  --color-demo-male-container: var(--demo-male-container);
-  --color-demo-male-dark: var(--demo-male-dark);
-  --color-demo-male-selected: var(--demo-male-selected);
-  --color-demo-male-hover: var(--demo-male-hover);
-  --color-demo-male-accent: var(--demo-male-accent);
-  --color-demo-male-text: var(--demo-male-text);
-
-  --color-demo-female: var(--demo-female);
-  --color-demo-female-container: var(--demo-female-container);
-  --color-demo-female-dark: var(--demo-female-dark);
-  --color-demo-female-selected: var(--demo-female-selected);
-  --color-demo-female-hover: var(--demo-female-hover);
-  --color-demo-female-accent: var(--demo-female-accent);
-  --color-demo-female-text: var(--demo-female-text);
-
-  --color-demo-child: var(--demo-child);
-  --color-demo-child-container: var(--demo-child-container);
-  --color-demo-child-dark: var(--demo-child-dark);
-  --color-demo-child-selected: var(--demo-child-selected);
-  --color-demo-child-hover: var(--demo-child-hover);
-  --color-demo-child-accent: var(--demo-child-accent);
-  --color-demo-child-text: var(--demo-child-text);
-
-  --color-demo-senior: var(--demo-senior);
-  --color-demo-senior-container: var(--demo-senior-container);
-  --color-demo-senior-dark: var(--demo-senior-dark);
-  --color-demo-senior-selected: var(--demo-senior-selected);
-  --color-demo-senior-hover: var(--demo-senior-hover);
-  --color-demo-senior-accent: var(--demo-senior-accent);
-  --color-demo-senior-text: var(--demo-senior-text);
 
   --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
-/* ==========================================================================
-   EXPLICIT HIGH-CONTRAST BRAND UTILITIES
-   ========================================================================== */
-.bg-brand-primary { background-color: var(--brand-primary); }
-.bg-brand-primary-hover:hover { background-color: var(--brand-primary-hover); }
-.bg-brand-primary-container { background-color: var(--brand-primary-container); }
-.text-brand-primary { color: var(--brand-primary); }
-.text-brand-primary-dark { color: var(--brand-primary-dark); }
-.bg-brand-surface { background-color: var(--brand-surface); }
-.bg-brand-surface-subtle { background-color: var(--brand-surface-subtle); }
-.bg-brand-dark { background-color: var(--brand-dark); }
-.text-brand-dark-accent { color: var(--brand-dark-accent); }
-
-.text-content-primary { color: var(--content-primary); }
-.text-content-secondary { color: var(--content-secondary); }
-.text-content-muted { color: var(--content-muted); }
-.border-border-subtle { border-color: var(--border-subtle); }
-.border-border-strong { border-color: var(--border-strong); }
-
-/* Reactions */
-.bg-reaction-improved { background-color: var(--reaction-improved); }
-.bg-reaction-improved-container { background-color: var(--reaction-improved-container); }
-.text-reaction-improved { color: var(--reaction-improved); }
-
-.bg-reaction-stable { background-color: var(--reaction-stable); }
-.bg-reaction-stable-container { background-color: var(--reaction-stable-container); }
-.text-reaction-stable { color: var(--reaction-stable); }
-
-.bg-reaction-aggravated { background-color: var(--reaction-aggravated); }
-.bg-reaction-aggravated-container { background-color: var(--reaction-aggravated-container); }
-.text-reaction-aggravated { color: var(--reaction-aggravated); }
-
-.bg-reaction-new { background-color: var(--reaction-new); }
-.bg-reaction-new-container { background-color: var(--reaction-new-container); }
-.text-reaction-new { color: var(--reaction-new); }
-
-/* Demographics: Adult Male */
-.bg-demo-male { background-color: var(--demo-male); }
-.bg-demo-male-container { background-color: var(--demo-male-container); }
-.bg-demo-male-dark { background-color: var(--demo-male-dark); }
-.bg-demo-male-selected { background-color: var(--demo-male-selected); }
-.hover\:bg-demo-male-hover:hover { background-color: var(--demo-male-hover); }
-.text-demo-male { color: var(--demo-male); }
-.text-demo-male-accent { color: var(--demo-male-accent); }
-.text-demo-male-text { color: var(--demo-male-text); }
-
-/* Demographics: Adult Female */
-.bg-demo-female { background-color: var(--demo-female); }
-.bg-demo-female-container { background-color: var(--demo-female-container); }
-.bg-demo-female-dark { background-color: var(--demo-female-dark); }
-.bg-demo-female-selected { background-color: var(--demo-female-selected); }
-.hover\:bg-demo-female-hover:hover { background-color: var(--demo-female-hover); }
-.text-demo-female { color: var(--demo-female); }
-.text-demo-female-accent { color: var(--demo-female-accent); }
-.text-demo-female-text { color: var(--demo-female-text); }
-
-/* Demographics: Child */
-.bg-demo-child { background-color: var(--demo-child); }
-.bg-demo-child-container { background-color: var(--demo-child-container); }
-.bg-demo-child-dark { background-color: var(--demo-child-dark); }
-.bg-demo-child-selected { background-color: var(--demo-child-selected); }
-.hover\:bg-demo-child-hover:hover { background-color: var(--demo-child-hover); }
-.text-demo-child { color: var(--demo-child); }
-.text-demo-child-accent { color: var(--demo-child-accent); }
-.text-demo-child-text { color: var(--demo-child-text); }
-
-/* Demographics: Senior */
-.bg-demo-senior { background-color: var(--demo-senior); }
-.bg-demo-senior-container { background-color: var(--demo-senior-container); }
-.bg-demo-senior-dark { background-color: var(--demo-senior-dark); }
-.bg-demo-senior-selected { background-color: var(--demo-senior-selected); }
-.hover\:bg-demo-senior-hover:hover { background-color: var(--demo-senior-hover); }
-.text-demo-senior { color: var(--demo-senior); }
-.text-demo-senior-accent { color: var(--demo-senior-accent); }
-.text-demo-senior-text { color: var(--demo-senior-text); }
-
 body {
   background-color: var(--brand-surface);
   color: var(--content-primary);
   font-family: var(--font-body);
+}
+
+/* The browser's own clear button is blue; this one matches the app's icons. */
+input[type='search']::-webkit-search-cancel-button {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-left: 8px;
+  cursor: pointer;
+  background: var(--content-secondary);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Keeps whatever the keyboard moves to clear of the header and search bar,
+   which stay at the top of OPD. */
+[data-opd-column='history'] :is(button, [data-opd-focusable]),
+[data-opd-column='editor'] :is(button, input, textarea, select, [data-opd-focusable]) {
+  scroll-margin-top: 9.5rem;
 }
 
 /* Custom scrollbars for clinical density */
@@ -249,86 +145,54 @@ body {
 }
 
 /* ==========================================================================
-   LABEL SCALE: one readable hierarchy for captions and chips
-   ========================================================================== */
-.label-caption {
-  font-size: 11px;
-  line-height: 1.3;
-  font-weight: 600;
-  color: var(--content-secondary);
-}
-.label-micro {
-  font-size: 10px;
-  line-height: 1.3;
-  font-weight: 700;
-  color: var(--content-secondary);
-  letter-spacing: 0.02em;
-}
-.label-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--border-subtle) 60%, transparent);
-  background: var(--brand-surface);
-  padding: 2px 8px;
-  font-size: 11px;
-  font-weight: 700;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--content-primary);
-}
-
-/* ==========================================================================
-   MOTION: short, purposeful transitions (existing animate-in utilities)
+   MOTION: short, purposeful transitions. Things that leave the page before they
+   finish, or slide between places, use the components in components/motion.
+   None of these keep a transform once finished.
    ========================================================================== */
 @keyframes nuskha-fade-in {
   from { opacity: 0; }
-  to { opacity: 1; }
 }
-@keyframes nuskha-fade-up {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+@keyframes nuskha-page-enter {
+  from { opacity: 0; transform: translateX(var(--page-shift, 0)); }
 }
-@keyframes nuskha-zoom-in {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
+@keyframes nuskha-menu-enter {
+  from { opacity: 0; transform: translateY(-4px); }
 }
 @keyframes nuskha-logo-reveal {
-  0% { opacity: 0; transform: scale(0.86); }
-  60% { opacity: 1; transform: scale(1.03); }
-  100% { opacity: 1; transform: scale(1); }
+  from { opacity: 0; transform: scale(0.94); }
 }
 @keyframes nuskha-sheen {
   0% { transform: translateX(-110%); }
   100% { transform: translateX(110%); }
 }
-@keyframes nuskha-fade-out {
+@keyframes nuskha-picked {
   from { opacity: 1; }
   to { opacity: 0; }
 }
-@keyframes nuskha-zoom-out {
-  from { opacity: 1; transform: scale(1); }
-  to { opacity: 0; transform: scale(0.97); }
-}
-@keyframes nuskha-focus-settle {
-  0% { box-shadow: 0 0 0 0 rgba(7, 82, 71, 0.35); }
-  50% { box-shadow: 0 0 0 8px rgba(7, 82, 71, 0.1); }
-  100% { box-shadow: 0 0 0 3px rgba(7, 82, 71, 0.12); }
-}
 
-.animate-in {
-  animation-duration: 200ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  animation-fill-mode: both;
-}
-.fade-in { animation-name: nuskha-fade-in; }
-.zoom-in-95 { animation-name: nuskha-zoom-in; }
-
+/* A main section, coming from the side its tab is on. */
 .page-enter {
-  animation: nuskha-fade-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: nuskha-page-enter var(--motion-content) var(--ease-enter) backwards;
+}
+/* Content that takes the place of other content. */
+.content-enter {
+  animation: nuskha-fade-in var(--motion-component) var(--ease-enter) backwards;
+}
+/* Suggestions and previews under the thing they belong to. */
+.menu-enter {
+  animation: nuskha-menu-enter var(--motion-micro) var(--ease-enter) backwards;
+}
+.skeleton-enter {
+  animation: nuskha-fade-in var(--motion-component) ease-out 150ms backwards;
 }
 .logo-reveal {
-  animation: nuskha-logo-reveal 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: nuskha-logo-reveal var(--motion-chart) var(--ease-enter) backwards;
+}
+/* A tint that says "got it" and is gone. */
+.picked-flash {
+  opacity: 0;
+  background: var(--brand-primary-container);
+  animation: nuskha-picked 450ms var(--ease-standard);
 }
 .loader-sheen {
   position: relative;
@@ -342,31 +206,94 @@ body {
   animation: nuskha-sheen 1.5s ease-in-out infinite;
 }
 
-.modal-backdrop {
-  transition: opacity 160ms ease;
-}
+/* Popups open a little slower than they close. */
+.modal-backdrop,
 .modal-surface {
-  transition: opacity 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity var(--motion-modal-exit) var(--ease-exit),
+    scale var(--motion-modal-exit) var(--ease-exit);
 }
-.focus-settle {
-  animation: nuskha-focus-settle 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.content-reveal {
-  animation: nuskha-fade-up 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.modal-backdrop[data-visible='true'],
+.modal-backdrop[data-visible='true'] .modal-surface {
+  transition-duration: var(--motion-modal);
+  transition-timing-function: var(--ease-enter);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-in,
-  .page-enter,
-  .logo-reveal,
-  .focus-settle,
-  .content-reveal,
-  .loader-sheen::after {
-    animation: none !important;
+/* Replaces transition-colors on small controls: they also give when pressed. */
+@utility press {
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+  transition-duration: var(--motion-micro);
+  transition-timing-function: var(--ease-standard);
+  @media (prefers-reduced-motion: no-preference) {
+    &:active:not(:disabled) {
+      scale: var(--press-scale, 0.97);
+    }
   }
-  .modal-backdrop,
+}
+
+/* Fades the edge of a scrolling list wherever more of it is out of sight. Driven
+   by the scroll position itself, so there is nothing to listen to or clean up,
+   and a list that fits is left alone. `scroll-fade-b` fades the bottom only, for
+   lists whose headings stick to the top. */
+@property --fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes nuskha-fade-top {
+  from { --fade-top: 0px; }
+  to { --fade-top: 24px; }
+}
+@keyframes nuskha-fade-bottom {
+  from { --fade-bottom: 24px; }
+  to { --fade-bottom: 0px; }
+}
+@supports (animation-timeline: scroll(self)) {
+  .scroll-fade,
+  .scroll-fade-b {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      #000 var(--fade-top),
+      #000 calc(100% - var(--fade-bottom)),
+      transparent 100%
+    );
+    animation: nuskha-fade-bottom linear both;
+    animation-timeline: scroll(self);
+    animation-range: calc(100% - 32px) 100%;
+    scroll-padding-bottom: 24px;
+  }
+  .scroll-fade {
+    animation: nuskha-fade-top linear both, nuskha-fade-bottom linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range: 0 32px, calc(100% - 32px) 100%;
+    scroll-padding-block: 24px;
+  }
+  .scroll-fade.content-enter {
+    animation: nuskha-fade-top linear both, nuskha-fade-bottom linear both,
+      nuskha-fade-in var(--motion-component) var(--ease-enter) backwards;
+    animation-timeline: scroll(self), scroll(self), auto;
+    animation-range: 0 32px, calc(100% - 32px) 100%, normal;
+  }
+}
+
+/* Movement goes; state still changes at once, or with a plain fade. */
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .menu-enter {
+    animation-name: nuskha-fade-in;
+  }
+  .logo-reveal,
+  .picked-flash,
+  .loader-sheen::after {
+    animation: none;
+  }
   .modal-surface {
-    transition: none !important;
+    scale: 1 !important;
   }
 }
 

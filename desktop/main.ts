@@ -31,6 +31,7 @@ import {
   runDailyBackup,
   saveBackupPreferences,
 } from './dailyBackup';
+import { registerPrintPreview } from './printPreview';
 import { PRODUCT } from './product';
 
 let mainWindow: BrowserWindow | null = null;
@@ -267,14 +268,11 @@ let splashLogoDataUri: string | null | undefined;
 function getSplashLogoDataUri(): string | null {
   if (splashLogoDataUri !== undefined) return splashLogoDataUri;
   try {
-    const iconPath = getIconPath();
-    const ext = path.extname(iconPath).toLowerCase();
-    const mime = ext === '.png' ? 'image/png' : ext === '.svg' ? 'image/svg+xml' : null;
-    if (!mime || !fs.existsSync(iconPath)) {
-      splashLogoDataUri = null;
-    } else {
-      splashLogoDataUri = `data:${mime};base64,${fs.readFileSync(iconPath).toString('base64')}`;
-    }
+    // The logo made for dark backgrounds; the full-colour one disappears on them.
+    const logoPath = path.join(
+      getRepoRoot(), 'public', 'logos', 'nuskha-logomark-inverted.svg'
+    );
+    splashLogoDataUri = `data:image/svg+xml;base64,${fs.readFileSync(logoPath).toString('base64')}`;
   } catch {
     splashLogoDataUri = null;
   }
@@ -292,7 +290,7 @@ function escapeHtml(value: string): string {
 }
 
 function loadSplashHtml(message?: string): string {
-  const subtitle = message ?? 'Starting Nuskha clinic workspace...';
+  const subtitle = message ?? 'Starting Nuskha…';
   const logo = getSplashLogoDataUri();
   const logoMarkup = logo ? `<img class="logo" src="${logo}" alt="Nuskha" />` : '';
 
@@ -307,26 +305,20 @@ function loadSplashHtml(message?: string): string {
           body {
             margin: 0; height: 100vh; display: flex; flex-direction: column;
             align-items: center; justify-content: center; overflow: hidden;
-            background: radial-gradient(circle at 50% 35%, #0d3c34 0%, #052620 55%, #041a16 100%);
-            color: #eef3f1;
+            background: #052620; color: #eef3f1;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
           }
-          .halo {
-            position: absolute; width: 420px; height: 420px; border-radius: 50%;
-            background: radial-gradient(circle, rgba(143, 224, 209, 0.16), transparent 65%);
-          }
-          .content { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+          .content { display: flex; flex-direction: column; align-items: center; gap: 14px; }
           .logo {
             width: 104px; height: 104px; object-fit: contain;
-            filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.35));
             animation: reveal 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
           }
           h1 {
-            margin: 0; font-size: 26px; font-weight: 700; letter-spacing: 0.02em;
+            margin: 0; font-size: 26px; font-weight: 700;
             color: #ffffff; animation: rise 500ms 120ms both;
           }
           .brandline {
-            margin: 0; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase;
+            margin: -8px 0 6px; font-size: 14px;
             color: #8fe0d1; animation: rise 500ms 200ms both;
           }
           .track {
@@ -361,7 +353,6 @@ function loadSplashHtml(message?: string): string {
         </style>
       </head>
       <body>
-        <div class="halo"></div>
         <div class="content">
           ${logoMarkup}
           <h1>Nuskha</h1>
@@ -791,6 +782,8 @@ function createTray(): void {
 }
 
 function registerIpcHandlers(): void {
+  registerPrintPreview(() => mainWindow);
+
   ipcMain.handle('nuskha:get-setup-state', () => {
     const { configPath, backupDir } = getAppDataPaths();
     const saved =

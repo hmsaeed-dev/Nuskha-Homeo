@@ -8,12 +8,13 @@ asar: true
 files:
   - desktop/dist/**/*
   - desktop/setup.html
+  - desktop/print-preview.html
   - desktop/icon.ico
   - package.json
   - "!src/**"
   - "!.next/**"
   - "!public/**"
-  - public/logos/nuskha-logomark-full-color.svg
+  - public/logos/nuskha-logomark-inverted.svg
   - "!brand-kit/**"
   - "!backups/**"
 extraFiles:

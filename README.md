@@ -103,7 +103,7 @@ notification and tries again every hour. Backups are not encrypted.
 
 ### SQL Server settings
 
-`scripts/sql-server-setup.sql` limits SQL Server's memory and stops the database log growing without
+`scripts/sql-server-setup.sql` sets the most and least memory SQL Server keeps, and stops the database log growing without
 end. Run it once on each clinic computer, from the Windows account that installed SQL Server. Clinics should use the free
 Express edition of SQL Server; the Developer edition is not licensed for real clinic work.
 

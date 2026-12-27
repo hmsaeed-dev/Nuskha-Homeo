@@ -1,4 +1,4 @@
-import type { PastVisit, Patient, PrescriptionItem } from '@/types';
+import type { PastVisit, Patient, PatientSummary, PrescriptionItem } from '@/types';
 import { ClinicConfig, getClinicName } from '@/config/clinic.config';
 import { isRegistrationOnly } from '@/constants/clinical';
 import { getGenderLabel, getReactionMeta } from '@/constants/vocab';
@@ -6,6 +6,19 @@ import { formatDate } from '@/utils/formatters';
 import { PRODUCT } from '../../desktop/product';
 
 const PRINT_ROOT_ID = 'nuskha-print-root';
+
+declare global {
+  interface Window {
+    /** Only in the installed app. See desktop/preload.ts. */
+    nuskhaDesktop?: { printPreview?: (title: string) => Promise<void> };
+  }
+}
+
+/** What a printed sheet says about the patient. */
+type PrintedPatient = Pick<
+  PatientSummary,
+  'mrn' | 'fullName' | 'relationType' | 'relativeName' | 'age' | 'gender'
+>;
 
 /** A first visit has no outcome to report. */
 function getOutcome(visit: PastVisit): string | null {
@@ -101,7 +114,7 @@ function renderLetterhead(clinic: ClinicConfig): string {
   `;
 }
 
-function renderPatient(patient: Patient, aside: string, contact = ''): string {
+function renderPatient(patient: PrintedPatient, aside: string, contact = ''): string {
   return `
     <section class="patient">
       <div>
@@ -156,18 +169,30 @@ async function printContent(html: string, pageLabel: string, labelFrom: 1 | 2 = 
   // Another print was started while this one was loading.
   if (!root.isConnected) return;
 
+  // The installed app has no preview of its own, so it opens ours.
+  const printPreview = window.nuskhaDesktop?.printPreview;
+  if (printPreview) {
+    try {
+      await printPreview(pageLabel);
+      root.remove();
+      return;
+    } catch (error) {
+      console.error('Print preview failed, using the Windows dialog:', error);
+    }
+  }
+
   // Only when printing ends: the print dialog may stay open for a long time.
   window.addEventListener('afterprint', () => root.remove(), { once: true });
   window.print();
 }
 
-function getPageLabel(patient: Patient): string {
+function getPageLabel(patient: PrintedPatient): string {
   return `${patient.fullName}, ${patient.mrn}`;
 }
 
 /** The slip a patient takes home. */
 export function printPrescription(
-  patient: Patient,
+  patient: PrintedPatient,
   visit: PastVisit,
   clinic: ClinicConfig
 ): void {

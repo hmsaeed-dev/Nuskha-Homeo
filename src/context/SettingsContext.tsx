@@ -21,13 +21,13 @@ interface SettingsContextValue {
   openSettings: (tab?: SettingsTab) => void;
   closeSettings: () => void;
   clinicConfig: ClinicConfig;
-  updateClinicConfig: (updates: Partial<ClinicConfig>) => void;
-  saveClinicSettings: () => Promise<boolean>;
+  /** Stores the changes. Resolves to what went wrong, or null once they are saved. */
+  saveClinicSettings: (changes: Partial<ClinicConfig>) => Promise<string | null>;
   audioChimeEnabled: boolean;
   setAudioChimeEnabled: (enabled: boolean) => void;
   singleKeyShortcutsEnabled: boolean;
   setSingleKeyShortcutsEnabled: (enabled: boolean) => void;
-  resetToDefaults: () => void;
+  resetToDefaults: () => Promise<void>;
   settingsError: string | null;
   isSavingSettings: boolean;
   showSavedFeedback: boolean;
@@ -82,10 +82,7 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [showSavedFeedback, setShowSavedFeedback] = useState(false);
 
-  const pendingClinicUpdatesRef = useRef<Partial<ClinicConfig>>({});
-  const patchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savedFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const patchChainRef = useRef<Promise<void>>(Promise.resolve());
   const mountedRef = useRef(true);
 
   const triggerSavedFeedback = useCallback(() => {
@@ -123,9 +120,6 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
     return () => {
       active = false;
       mountedRef.current = false;
-      if (patchTimerRef.current) {
-        clearTimeout(patchTimerRef.current);
-      }
       if (savedFeedbackTimerRef.current) {
         clearTimeout(savedFeedbackTimerRef.current);
       }
@@ -141,79 +135,27 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
     setIsSettingsOpen(false);
   }, []);
 
-  const flushClinicUpdates = useCallback((): Promise<boolean> => {
-    let succeeded = true;
-    patchChainRef.current = patchChainRef.current.then(async () => {
-      while (Object.keys(pendingClinicUpdatesRef.current).length > 0) {
-        const batch = pendingClinicUpdatesRef.current;
-        pendingClinicUpdatesRef.current = {};
-
-        if (mountedRef.current) {
-          setIsSavingSettings(true);
-        }
-
-        try {
-          const res = await fetch('/api/settings', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(batch),
-          });
-          const data = await parseJsonOrThrow<{ clinicConfig?: ClinicConfig }>(res);
-          if (!mountedRef.current) return;
-          setSettingsError(null);
-          triggerSavedFeedback();
-          if (data?.clinicConfig && Object.keys(pendingClinicUpdatesRef.current).length === 0) {
-            setClinicConfig(data.clinicConfig);
-          }
-        } catch (err) {
-          succeeded = false;
-          pendingClinicUpdatesRef.current = {
-            ...batch,
-            ...pendingClinicUpdatesRef.current,
-          };
-          if (mountedRef.current) {
-            setSettingsError(
-              err instanceof Error ? err.message : 'Failed to save clinic settings.'
-            );
-          }
-          break;
-        } finally {
-          if (mountedRef.current) {
-            setIsSavingSettings(false);
-          }
-        }
+  const saveClinicSettings = useCallback(
+    async (changes: Partial<ClinicConfig>): Promise<string | null> => {
+      setIsSavingSettings(true);
+      try {
+        const res = await fetch('/api/settings', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(changes),
+        });
+        const data = await parseJsonOrThrow<{ clinicConfig?: ClinicConfig }>(res);
+        setClinicConfig((prev) => data.clinicConfig ?? { ...prev, ...changes });
+        setSettingsError(null);
+        triggerSavedFeedback();
+        return null;
+      } catch (err) {
+        return err instanceof Error ? err.message : 'Failed to save clinic settings.';
+      } finally {
+        setIsSavingSettings(false);
       }
-    });
-    return patchChainRef.current.then(() => succeeded);
-  }, [triggerSavedFeedback]);
-
-  const saveClinicSettings = useCallback(() => {
-    if (patchTimerRef.current) {
-      clearTimeout(patchTimerRef.current);
-      patchTimerRef.current = null;
-    }
-    return flushClinicUpdates();
-  }, [flushClinicUpdates]);
-
-  const updateClinicConfig = useCallback(
-    (updates: Partial<ClinicConfig>) => {
-      setSettingsError(null);
-      setClinicConfig((prev) => ({ ...prev, ...updates }));
-      pendingClinicUpdatesRef.current = {
-        ...pendingClinicUpdatesRef.current,
-        ...updates,
-      };
-
-      if (patchTimerRef.current) {
-        clearTimeout(patchTimerRef.current);
-      }
-
-      patchTimerRef.current = setTimeout(() => {
-        patchTimerRef.current = null;
-        flushClinicUpdates();
-      }, 350);
     },
-    [flushClinicUpdates]
+    [triggerSavedFeedback]
   );
 
   const handleSetAudioChime = useCallback((enabled: boolean) => {
@@ -234,14 +176,8 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
   }, []);
 
-  const resetToDefaults = useCallback(() => {
-    if (patchTimerRef.current) {
-      clearTimeout(patchTimerRef.current);
-      patchTimerRef.current = null;
-    }
-    pendingClinicUpdatesRef.current = {};
+  const resetToDefaults = useCallback(async () => {
     setSettingsError(null);
-    setClinicConfig(CLINIC_CONFIG);
     setAudioChimeEnabled(true);
     setSingleKeyShortcutsEnabled(true);
     try {
@@ -250,26 +186,17 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
     } catch {
       // storage quota fallback
     }
-    patchChainRef.current = patchChainRef.current.then(async () => {
-      if (mountedRef.current) setIsSavingSettings(true);
-      try {
-        const res = await fetch('/api/settings', { method: 'DELETE' });
-        const data = await parseJsonOrThrow<{
-          clinicConfig?: ClinicConfig;
-        }>(res);
-        if (!mountedRef.current) return;
-        triggerSavedFeedback();
-        if (data?.clinicConfig) setClinicConfig(data.clinicConfig);
-      } catch (err) {
-        if (mountedRef.current) {
-          setSettingsError(
-            err instanceof Error ? err.message : 'Failed to reset clinic settings.'
-          );
-        }
-      } finally {
-        if (mountedRef.current) setIsSavingSettings(false);
-      }
-    });
+    setIsSavingSettings(true);
+    try {
+      const res = await fetch('/api/settings', { method: 'DELETE' });
+      const data = await parseJsonOrThrow<{ clinicConfig?: ClinicConfig }>(res);
+      setClinicConfig(data.clinicConfig ?? CLINIC_CONFIG);
+      triggerSavedFeedback();
+    } catch (err) {
+      setSettingsError(err instanceof Error ? err.message : 'Failed to reset clinic settings.');
+    } finally {
+      setIsSavingSettings(false);
+    }
   }, [triggerSavedFeedback]);
 
   return (
@@ -282,7 +209,6 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
         openSettings,
         closeSettings,
         clinicConfig,
-        updateClinicConfig,
         saveClinicSettings,
         audioChimeEnabled,
         setAudioChimeEnabled: handleSetAudioChime,

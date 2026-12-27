@@ -1,5 +1,7 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { SkeletonBar, SkeletonGroup } from '@/components/ui/Skeleton';
 
 /** Short line shown where there is nothing to list. */
 export const ReferenceEmpty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -13,28 +15,24 @@ export const ReferenceError: React.FC<{ message: string; onRetry: () => void }> 
   <div role="alert" className="flex flex-col items-center gap-3 px-3 py-8 text-center">
     <AlertTriangle className="w-6 h-6 text-reaction-aggravated" />
     <p className="text-sm text-content-secondary">{message}</p>
-    <button
-      type="button"
-      onClick={onRetry}
-      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-primary text-white text-xs font-bold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-primary"
-    >
-      <RefreshCw className="w-3.5 h-3.5" />
+    <Button variant="primary" onClick={onRetry}>
+      <RefreshCw className="w-4 h-4" />
       Retry
-    </button>
+    </Button>
   </div>
 );
 
 /** Grey bars standing in for text on its way. */
 export const ReferenceLoading: React.FC<{ rows?: number }> = ({ rows = 6 }) => (
-  <div role="status" aria-label="Loading" className="flex flex-col gap-3 p-3">
+  <SkeletonGroup className="flex flex-col gap-3 p-3">
     {Array.from({ length: rows }, (_, row) => (
-      <div
+      <SkeletonBar
         key={row}
-        className="h-4 rounded-full bg-brand-surface-subtle motion-safe:animate-pulse"
+        className="h-4 rounded-full"
         style={{ width: `${90 - (row % 3) * 18}%` }}
       />
     ))}
-  </div>
+  </SkeletonGroup>
 );
 
 /** Row used by every list in the Medicines tab. */

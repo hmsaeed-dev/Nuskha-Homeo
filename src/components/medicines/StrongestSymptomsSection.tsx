@@ -36,7 +36,7 @@ export const StrongestSymptomsSection: React.FC<{ code: string }> = ({ code }) =
               type="button"
               aria-expanded={isOpen}
               onClick={() => onKentChapterChange(isOpen ? null : chapter)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold press cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
                 isOpen
                   ? 'bg-brand-primary text-white'
                   : 'bg-brand-surface text-content-primary hover:bg-brand-surface-subtle'
@@ -52,7 +52,7 @@ export const StrongestSymptomsSection: React.FC<{ code: string }> = ({ code }) =
           key={open.chapter}
           data-list
           onKeyDown={moveThroughList}
-          className="mt-3 max-h-80 overflow-y-auto"
+          className="scroll-fade mt-3 max-h-80 overflow-y-auto"
         >
           {open.symptoms.map((symptom) => (
             <li key={symptom.id}>

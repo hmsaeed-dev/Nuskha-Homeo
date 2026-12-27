@@ -1,6 +1,8 @@
 import React from 'react';
 import { type LucideIcon } from 'lucide-react';
-import { Modal, ModalBody, ModalButton, ModalError, ModalFooter } from './Modal';
+import { Button } from '@/components/ui/Button';
+import { StatefulButton } from '@/components/ui/StatefulButton';
+import { Modal, ModalBody, ModalError, ModalFooter } from './Modal';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -11,11 +13,15 @@ interface ConfirmDialogProps {
   subtitle?: React.ReactNode;
   message: string;
   confirmLabel: string;
+  /** Shown on the confirm button while busy. */
+  busyLabel?: string;
+  /** `danger` for what cannot be undone, `brand` for the rest. */
+  tone?: 'danger' | 'brand';
   isBusy?: boolean;
   error?: string | null;
 }
 
-/** Asks before something that is hard to undo. Cancel is focused first. */
+/** Asks before something that matters. Cancel is focused first. */
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   isOpen,
   onClose,
@@ -25,6 +31,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   subtitle,
   message,
   confirmLabel,
+  busyLabel = 'Working…',
+  tone = 'danger',
   isBusy = false,
   error,
 }) => (
@@ -35,7 +43,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     subtitle={subtitle}
     icon={icon}
     size="sm"
-    tone="danger"
+    tone={tone}
     isBusy={isBusy}
   >
     <ModalBody className="gap-4">
@@ -43,12 +51,17 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       {error && <ModalError>{error}</ModalError>}
     </ModalBody>
     <ModalFooter>
-      <ModalButton data-autofocus disabled={isBusy} onClick={onClose}>
+      <Button data-autofocus disabled={isBusy} onClick={onClose}>
         Cancel
-      </ModalButton>
-      <ModalButton variant="danger" disabled={isBusy} onClick={onConfirm}>
+      </Button>
+      <StatefulButton
+        variant={tone === 'danger' ? 'danger' : 'primary'}
+        status={isBusy ? 'loading' : 'idle'}
+        loadingLabel={busyLabel}
+        onClick={onConfirm}
+      >
         {confirmLabel}
-      </ModalButton>
+      </StatefulButton>
     </ModalFooter>
   </Modal>
 );

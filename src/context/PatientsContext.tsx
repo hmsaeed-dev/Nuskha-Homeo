@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useState, ReactNode } from 'react';
 import { usePatients } from '@/hooks/usePatients';
-import { FeeStatus, Patient, PastVisit, ReactionType, PrescriptionItem } from '@/types';
+import { FeeStatus, Patient, PatientSummary, PastVisit, ReactionType, PrescriptionItem } from '@/types';
 
 /** What the doctor had typed when choosing to register someone. */
 export interface RegistrationRequest {
@@ -18,10 +18,14 @@ function toRegistrationRequest(query: string): RegistrationRequest {
 }
 
 interface PatientsContextValue {
-  patients: Patient[];
+  /** Everyone, without their visits. */
+  patients: PatientSummary[];
+  /** The chosen patient with their history. Null until it has been read. */
   selectedPatient: Patient | null;
   selectedPatientId: string;
   setSelectedPatientId: (id: string) => void;
+  openPatientError: string | null;
+  retryOpenPatient: () => void;
   focusedVisitId: string | null;
   setFocusedVisitId: (id: string | null) => void;
   searchQuery: string;

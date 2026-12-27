@@ -39,6 +39,14 @@ export function handleApiError(context: string, error: unknown): NextResponse {
   const errObj = error as { code?: string; name?: string; message?: string };
   console.error(`[${context}]`, error);
 
+  // SQL Server is running, but did not answer a query in time.
+  if (errObj?.code === 'ETIMEOUT' && errObj.name === 'RequestError') {
+    return jsonNoStore(
+      { error: 'The database is slow to answer because this computer is busy. Please try again.' },
+      503
+    );
+  }
+
   const isConnectionFailure =
     errObj?.code === 'ESOCKET' ||
     errObj?.code === 'ELOGIN' ||

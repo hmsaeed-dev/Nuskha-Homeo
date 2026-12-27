@@ -17,7 +17,7 @@ const PRESCRIBED_SHOWN = 12;
 export const RECENT = 'recent';
 
 const letterClass = (isSelected: boolean) =>
-  `h-8 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:cursor-default disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+  `h-8 rounded-lg text-xs font-bold press cursor-pointer disabled:cursor-default disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
     isSelected
       ? 'bg-brand-primary-container text-brand-primary-dark'
       : 'text-brand-primary enabled:hover:bg-brand-surface'
@@ -111,7 +111,7 @@ export const MedicineBrowser: React.FC<MedicineBrowserProps> = ({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-5 lg:gap-6 items-start">
+    <div className="content-enter grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-5 lg:gap-6 items-start">
       <aside
         aria-label="Medicines"
         className="rounded-2xl bg-white shadow-xs p-4 flex flex-col gap-3 lg:sticky lg:top-22"
@@ -147,7 +147,7 @@ export const MedicineBrowser: React.FC<MedicineBrowserProps> = ({
           ref={listRef}
           data-list
           onKeyDown={moveThroughList}
-          className="max-h-72 lg:max-h-[calc(100vh-20rem)] overflow-y-auto"
+          className="scroll-fade-b max-h-72 lg:max-h-[calc(100vh-20rem)] overflow-y-auto"
         >
           {!typed && (
             <ul>

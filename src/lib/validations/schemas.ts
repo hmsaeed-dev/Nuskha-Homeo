@@ -68,3 +68,9 @@ export const updateClinicSettingsSchema = z.object({
   defaultCourseDays: z.coerce.number().int().min(1).max(365).optional(),
   availableCourseDurations: z.array(z.coerce.number().int().min(1).max(365)).min(1).optional(),
 });
+
+/** A period of the register, as clinic dates. */
+export const visitRangeSchema = z.object({
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+});

@@ -1,14 +1,18 @@
 import { REGISTRATION_SYMPTOMS } from '@/constants/clinical';
 import crypto from 'node:crypto';
 import { getPool, sql } from '@/db/pool';
+import { readPatiently } from '@/db/readPatiently';
 import {
   DispensingVehicle,
   FeeStatus,
   Gender,
   PastVisit,
   Patient,
+  PatientDues,
+  PatientSummary,
   PrescriptionItem,
   ReactionType,
+  RegisterVisit,
   RelationType,
 } from '@/types';
 import {
@@ -70,19 +74,22 @@ async function getClinicTimezone(executor: sql.ConnectionPool): Promise<string> 
   return res.recordset[0]?.timezone || 'Asia/Karachi';
 }
 
-function hydratePatients(
-  patientRows: PatientRow[],
-  visitRows: VisitRow[],
-  prescriptionRows: PrescriptionRow[],
-  timeZone: string
-): Patient[] {
-  const sortedPrescriptions = [...prescriptionRows].sort(
+const VISIT_COLUMNS = `
+  v.id, v.public_id, v.patient_id, v.clinic_date, v.visited_at, v.token_no,
+  v.reaction, v.symptoms, v.duration_days, v.fee, v.fee_status, v.edited_at`;
+
+const PRESCRIPTION_COLUMNS = `
+  rx.id, rx.public_id, rx.visit_id, rx.remedy, rx.potency, rx.vehicle, rx.dosage,
+  rx.is_repeat, rx.sort_order`;
+
+function groupPrescriptions(rows: PrescriptionRow[]): Map<number, PrescriptionItem[]> {
+  const sorted = [...rows].sort(
     (a, b) => a.visit_id - b.visit_id || a.sort_order - b.sort_order || a.id - b.id
   );
-  const rxByVisitId = new Map<number, PrescriptionItem[]>();
-  for (const r of sortedPrescriptions) {
-    if (!rxByVisitId.has(r.visit_id)) rxByVisitId.set(r.visit_id, []);
-    rxByVisitId.get(r.visit_id)!.push({
+  const byVisitId = new Map<number, PrescriptionItem[]>();
+  for (const r of sorted) {
+    if (!byVisitId.has(r.visit_id)) byVisitId.set(r.visit_id, []);
+    byVisitId.get(r.visit_id)!.push({
       id: r.public_id,
       remedy: r.remedy,
       potency: r.potency,
@@ -91,71 +98,59 @@ function hydratePatients(
       isRepeat: Boolean(r.is_repeat),
     });
   }
+  return byVisitId;
+}
 
-  const todayClinicDate = getClinicDateString(new Date(), timeZone);
-  const patientPublicIdById = new Map<number, string>();
-  for (const p of patientRows) {
-    patientPublicIdById.set(p.id, p.public_id);
-  }
+function toPastVisit(
+  v: VisitRow,
+  patientPublicId: string,
+  prescriptions: PrescriptionItem[],
+  clinicDay: { today: string; timeZone: string }
+): PastVisit & { clinicDate: string } {
+  const clinicDate = toIsoDateOnly(v.clinic_date);
+  return {
+    id: v.public_id,
+    patientId: patientPublicId,
+    clinicDate,
+    date: formatClinicDisplayDate(clinicDate, clinicDay.timeZone),
+    tokenNo: v.token_no,
+    reaction: v.reaction,
+    symptoms: v.symptoms,
+    prescriptions,
+    durationDays: v.duration_days ?? undefined,
+    fee: Number(v.fee),
+    feeStatus: v.fee_status,
+    editedAt: v.edited_at ? v.edited_at.toISOString() : undefined,
+    awaitingConsultation:
+      clinicDate === clinicDay.today &&
+      v.symptoms === REGISTRATION_SYMPTOMS &&
+      v.duration_days === null &&
+      prescriptions.length === 0,
+  };
+}
 
-  const sortedVisits = [...visitRows].sort(
-    (a, b) => b.visited_at.getTime() - a.visited_at.getTime() || b.id - a.id
-  );
-  const visitsByPatientId = new Map<number, { visits: PastVisit[]; latestClinicDate?: string }>();
-  for (const v of sortedVisits) {
-    if (!visitsByPatientId.has(v.patient_id)) {
-      visitsByPatientId.set(v.patient_id, { visits: [] });
-    }
-    const bucket = visitsByPatientId.get(v.patient_id)!;
-    const clinicDateStr = toIsoDateOnly(v.clinic_date);
-    if (!bucket.latestClinicDate || clinicDateStr > bucket.latestClinicDate) {
-      bucket.latestClinicDate = clinicDateStr;
-    }
-
-    bucket.visits.push({
-      id: v.public_id,
-      patientId: patientPublicIdById.get(v.patient_id) ?? '',
-      clinicDate: clinicDateStr,
-      date: formatClinicDisplayDate(clinicDateStr, timeZone),
-      tokenNo: v.token_no,
-      reaction: v.reaction,
-      symptoms: v.symptoms,
-      prescriptions: rxByVisitId.get(v.id) ?? [],
-      durationDays: v.duration_days ?? undefined,
-      fee: Number(v.fee),
-      feeStatus: v.fee_status,
-      editedAt: v.edited_at ? v.edited_at.toISOString() : undefined,
-      awaitingConsultation:
-        clinicDateStr === todayClinicDate &&
-        v.symptoms === REGISTRATION_SYMPTOMS &&
-        v.duration_days === null &&
-        !rxByVisitId.has(v.id),
-    });
-  }
-
-  return patientRows.map((p) => {
-    const visitBucket = visitsByPatientId.get(p.id);
-    const pastVisits = visitBucket?.visits ?? [];
-    const lastVisitDate = visitBucket?.latestClinicDate
-      ? formatLastVisitLabel(visitBucket.latestClinicDate, timeZone)
-      : 'Today';
-
-    return {
-      id: p.public_id,
-      mrn: p.mrn,
-      fullName: p.full_name,
-      relationType: p.relation_type,
-      relativeName: p.relative_name,
-      age: p.age,
-      gender: p.gender,
-      phone: p.phone,
-      locality: p.locality,
-      totalVisits: pastVisits.length,
-      lastVisitClinicDate: visitBucket?.latestClinicDate,
-      lastVisitDate,
-      pastVisits,
-    };
-  });
+function toPatientSummary(
+  p: PatientRow,
+  totalVisits: number,
+  lastVisitClinicDate: string | undefined,
+  timeZone: string
+): PatientSummary {
+  return {
+    id: p.public_id,
+    mrn: p.mrn,
+    fullName: p.full_name,
+    relationType: p.relation_type,
+    relativeName: p.relative_name,
+    age: p.age,
+    gender: p.gender,
+    phone: p.phone,
+    locality: p.locality,
+    totalVisits,
+    lastVisitClinicDate,
+    lastVisitDate: lastVisitClinicDate
+      ? formatLastVisitLabel(lastVisitClinicDate, timeZone)
+      : 'Today',
+  };
 }
 
 function buildSearchWhereClause(
@@ -213,120 +208,205 @@ async function allocateNextDailyToken(
   return tokenRes.recordset[0].tokenNo;
 }
 
+/** Everyone, for searching. Their visits are read when a record is opened. */
 export async function listPatientsWithMeta(searchQuery?: string): Promise<{
-  patients: Patient[];
+  patients: PatientSummary[];
   todayCount: number;
 }> {
-  const pool = await getPool();
-  const timeZone = await getClinicTimezone(pool);
-  const todayClinicDate = getClinicDateString(new Date(), timeZone);
   const { clause: patientClause, param: searchParam } = buildSearchWhereClause(
     searchQuery,
     'p'
   );
 
-  const patientsRes = await makeScopedRequest(pool, searchParam).query<PatientRow>(`
-    SELECT p.id, p.public_id, p.mrn, p.full_name, p.relation_type, p.relative_name,
-           p.age, p.gender, p.phone, p.locality
-    FROM dbo.patients p
-    WHERE ${patientClause}
-    ORDER BY p.id DESC
-  `);
+  return readPatiently(async () => {
+    const pool = await getPool();
+    const timeZone = await getClinicTimezone(pool);
 
-  const todayCounterRes = await pool
-    .request()
-    .input('todayDate', sql.Date, todayClinicDate)
-    .query<{ last_token_no: number }>(
-      'SELECT last_token_no FROM dbo.daily_counters WHERE clinic_date = @todayDate'
-    );
+    const patientsRes = await makeScopedRequest(pool, searchParam).query<
+      PatientRow & { total_visits: number; last_clinic_date: Date | null }
+    >(`
+      SELECT p.id, p.public_id, p.mrn, p.full_name, p.relation_type, p.relative_name,
+             p.age, p.gender, p.phone, p.locality,
+             COALESCE(seen.total_visits, 0) AS total_visits, seen.last_clinic_date
+      FROM dbo.patients p
+      LEFT JOIN (
+        SELECT patient_id, COUNT(*) AS total_visits, MAX(clinic_date) AS last_clinic_date
+        FROM dbo.visits
+        GROUP BY patient_id
+      ) seen ON seen.patient_id = p.id
+      WHERE ${patientClause}
+      ORDER BY p.id DESC
+    `);
 
-  const todayCount = todayCounterRes.recordset[0]?.last_token_no ?? 0;
-
-  if (patientsRes.recordset.length === 0) {
-    return { patients: [], todayCount };
-  }
-
-  const patientIdsJson = JSON.stringify(patientsRes.recordset.map((p) => p.id));
-
-  const [visitsRes, prescriptionsRes] = await Promise.all([
-    pool
+    const todayCounterRes = await pool
       .request()
-      .input('patientIds', sql.NVarChar(sql.MAX), patientIdsJson)
-      .query<VisitRow>(`
-        SELECT v.id, v.public_id, v.patient_id, v.clinic_date, v.visited_at, v.token_no,
-               v.reaction, v.symptoms, v.duration_days, v.fee, v.fee_status, v.edited_at
+      .input('todayDate', sql.Date, getClinicDateString(new Date(), timeZone))
+      .query<{ last_token_no: number }>(
+        'SELECT last_token_no FROM dbo.daily_counters WHERE clinic_date = @todayDate'
+      );
+
+    return {
+      patients: patientsRes.recordset.map((row) =>
+        toPatientSummary(
+          row,
+          row.total_visits,
+          row.last_clinic_date ? toIsoDateOnly(row.last_clinic_date) : undefined,
+          timeZone
+        )
+      ),
+      todayCount: todayCounterRes.recordset[0]?.last_token_no ?? 0,
+    };
+  });
+}
+
+/** Visits between two clinic dates, both included; an end left out is open. */
+export async function listVisits(range: { from?: string; to?: string }): Promise<RegisterVisit[]> {
+  return readPatiently(async () => {
+    const pool = await getPool();
+    const timeZone = await getClinicTimezone(pool);
+    const clinicDay = { today: getClinicDateString(new Date(), timeZone), timeZone };
+
+    const conditions = ['p.archived_at IS NULL'];
+    if (range.from) conditions.push('v.clinic_date >= @from');
+    if (range.to) conditions.push('v.clinic_date <= @to');
+    const where = conditions.join(' AND ');
+    const newRequest = () => {
+      const request = pool.request();
+      if (range.from) request.input('from', sql.Date, range.from);
+      if (range.to) request.input('to', sql.Date, range.to);
+      return request;
+    };
+
+    const [visitsRes, prescriptionsRes] = await Promise.all([
+      newRequest().query<
+        VisitRow &
+          Omit<PatientRow, 'id' | 'public_id'> & { patient_public_id: string }
+      >(`
+        SELECT ${VISIT_COLUMNS},
+               p.public_id AS patient_public_id, p.mrn, p.full_name, p.relation_type, p.relative_name,
+               p.age, p.gender, p.phone, p.locality
         FROM dbo.visits v
-        INNER JOIN OPENJSON(@patientIds) ids ON v.patient_id = CAST(ids.value AS INT)
+        INNER JOIN dbo.patients p ON p.id = v.patient_id
+        WHERE ${where}
+        ORDER BY p.id DESC, v.visited_at DESC, v.id DESC
       `),
-    pool
-      .request()
-      .input('patientIds', sql.NVarChar(sql.MAX), patientIdsJson)
-      .query<PrescriptionRow>(`
-        SELECT rx.id, rx.public_id, rx.visit_id, rx.remedy, rx.potency, rx.vehicle, rx.dosage, rx.is_repeat, rx.sort_order
+      newRequest().query<PrescriptionRow>(`
+        SELECT ${PRESCRIPTION_COLUMNS}
         FROM dbo.prescriptions rx
         INNER JOIN dbo.visits v ON v.id = rx.visit_id
-        INNER JOIN OPENJSON(@patientIds) ids ON v.patient_id = CAST(ids.value AS INT)
-        OPTION (LOOP JOIN)
+        INNER JOIN dbo.patients p ON p.id = v.patient_id
+        WHERE ${where}
       `),
-  ]);
+    ]);
 
-  const patients = hydratePatients(
-    patientsRes.recordset,
-    visitsRes.recordset,
-    prescriptionsRes.recordset,
-    timeZone
-  );
+    const rxByVisitId = groupPrescriptions(prescriptionsRes.recordset);
+    return visitsRes.recordset.map((row) => ({
+      ...toPastVisit(row, row.patient_public_id, rxByVisitId.get(row.id) ?? [], clinicDay),
+      mrn: row.mrn,
+      patientName: row.full_name,
+      relationType: row.relation_type,
+      relativeName: row.relative_name,
+      locality: row.locality,
+      phone: row.phone,
+      age: row.age,
+      gender: row.gender,
+    }));
+  });
+}
 
-  return { patients, todayCount };
+/** Everyone who owes money, whoever has waited longest first. */
+export async function listDues(): Promise<PatientDues[]> {
+  return readPatiently(async () => {
+    const pool = await getPool();
+    const timeZone = await getClinicTimezone(pool);
+    const res = await pool.request().query<
+      Pick<
+        PatientRow,
+        'public_id' | 'full_name' | 'relation_type' | 'relative_name' | 'locality' | 'phone'
+      > & { visit_count: number; total: number; oldest_clinic_date: Date }
+    >(`
+      SELECT p.public_id, p.full_name, p.relation_type, p.relative_name, p.locality, p.phone,
+             owed.visit_count, owed.total, owed.oldest_clinic_date
+      FROM (
+        SELECT patient_id, COUNT(*) AS visit_count, SUM(fee) AS total,
+               MIN(clinic_date) AS oldest_clinic_date
+        FROM dbo.visits
+        WHERE fee_status = 'Due' AND fee > 0
+        GROUP BY patient_id
+      ) owed
+      INNER JOIN dbo.patients p ON p.id = owed.patient_id
+      WHERE p.archived_at IS NULL
+      ORDER BY owed.oldest_clinic_date, p.id
+    `);
+    return res.recordset.map((row) => ({
+      patientId: row.public_id,
+      patientName: row.full_name,
+      relationType: row.relation_type,
+      relativeName: row.relative_name,
+      locality: row.locality,
+      phone: row.phone,
+      visitCount: row.visit_count,
+      total: Number(row.total),
+      oldestDate: formatLastVisitLabel(toIsoDateOnly(row.oldest_clinic_date), timeZone),
+    }));
+  });
 }
 
 export async function getPatientByPublicId(publicId: string): Promise<Patient> {
-  const pool = await getPool();
-  const timeZone = await getClinicTimezone(pool);
+  return readPatiently(async () => {
+    const pool = await getPool();
+    const timeZone = await getClinicTimezone(pool);
+    const clinicDay = { today: getClinicDateString(new Date(), timeZone), timeZone };
 
-  const patientRes = await pool
-    .request()
-    .input('publicId', sql.NVarChar(50), publicId)
-    .query<PatientRow>(`
-      SELECT id, public_id, mrn, full_name, relation_type, relative_name,
-             age, gender, phone, locality
-      FROM dbo.patients
-      WHERE public_id = @publicId AND archived_at IS NULL
-    `);
-
-  const patientRow = patientRes.recordset[0];
-  if (!patientRow) {
-    throw new ApiError(404, 'Patient not found.');
-  }
-
-  const [visitsRes, prescriptionsRes] = await Promise.all([
-    pool
+    const patientRes = await pool
       .request()
-      .input('patientId', sql.Int, patientRow.id)
-      .query<VisitRow>(`
-        SELECT id, public_id, patient_id, clinic_date, visited_at, token_no,
-               reaction, symptoms, duration_days, fee, fee_status, edited_at
-        FROM dbo.visits
-        WHERE patient_id = @patientId
-      `),
-    pool
-      .request()
-      .input('patientId', sql.Int, patientRow.id)
-      .query<PrescriptionRow>(`
-        SELECT rx.id, rx.public_id, rx.visit_id, rx.remedy, rx.potency, rx.vehicle, rx.dosage, rx.is_repeat, rx.sort_order
-        FROM dbo.prescriptions rx
-        INNER JOIN dbo.visits v ON v.id = rx.visit_id
-        WHERE v.patient_id = @patientId
-        OPTION (LOOP JOIN)
-      `),
-  ]);
+      .input('publicId', sql.NVarChar(50), publicId)
+      .query<PatientRow>(`
+        SELECT id, public_id, mrn, full_name, relation_type, relative_name,
+               age, gender, phone, locality
+        FROM dbo.patients
+        WHERE public_id = @publicId AND archived_at IS NULL
+      `);
 
-  return hydratePatients(
-    [patientRow],
-    visitsRes.recordset,
-    prescriptionsRes.recordset,
-    timeZone
-  )[0];
+    const patientRow = patientRes.recordset[0];
+    if (!patientRow) {
+      throw new ApiError(404, 'Patient not found.');
+    }
+
+    const [visitsRes, prescriptionsRes] = await Promise.all([
+      pool
+        .request()
+        .input('patientId', sql.Int, patientRow.id)
+        .query<VisitRow>(`
+          SELECT ${VISIT_COLUMNS}
+          FROM dbo.visits v
+          WHERE v.patient_id = @patientId
+          ORDER BY v.visited_at DESC, v.id DESC
+        `),
+      pool
+        .request()
+        .input('patientId', sql.Int, patientRow.id)
+        .query<PrescriptionRow>(`
+          SELECT ${PRESCRIPTION_COLUMNS}
+          FROM dbo.prescriptions rx
+          INNER JOIN dbo.visits v ON v.id = rx.visit_id
+          WHERE v.patient_id = @patientId
+          OPTION (LOOP JOIN)
+        `),
+    ]);
+
+    const rxByVisitId = groupPrescriptions(prescriptionsRes.recordset);
+    const pastVisits = visitsRes.recordset.map((row) =>
+      toPastVisit(row, patientRow.public_id, rxByVisitId.get(row.id) ?? [], clinicDay)
+    );
+    const lastVisitClinicDate = pastVisits
+      .map(({ clinicDate }) => clinicDate)
+      .reduce<string | undefined>((last, date) => (!last || date > last ? date : last), undefined);
+    return {
+      ...toPatientSummary(patientRow, pastVisits.length, lastVisitClinicDate, timeZone),
+      pastVisits,
+    };
+  });
 }
 
 export async function createPatient(input: {

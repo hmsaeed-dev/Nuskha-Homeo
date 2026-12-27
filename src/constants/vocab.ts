@@ -48,7 +48,7 @@ export const REACTIONS = [
     idleButtonClass:
       'text-content-secondary hover:bg-white hover:text-content-primary hover:shadow-2xs',
     nodeActiveClass:
-      'bg-reaction-aggravated border-reaction-aggravated text-white ring-4 ring-reaction-aggravated/20 shadow-sm',
+      'bg-reaction-aggravated border-reaction-aggravated text-white ring-4 ring-reaction-aggravated/20',
     labelActiveClass: 'text-reaction-aggravated',
     trackClass: 'bg-reaction-aggravated/60',
   },
@@ -63,7 +63,7 @@ export const REACTIONS = [
     idleButtonClass:
       'text-content-secondary hover:bg-white hover:text-content-primary hover:shadow-2xs',
     nodeActiveClass:
-      'bg-reaction-stable border-reaction-stable text-white ring-4 ring-reaction-stable/20 shadow-sm',
+      'bg-reaction-stable border-reaction-stable text-white ring-4 ring-reaction-stable/20',
     labelActiveClass: 'text-reaction-stable',
     trackClass: 'bg-reaction-stable/60',
   },
@@ -78,7 +78,7 @@ export const REACTIONS = [
     idleButtonClass:
       'text-content-secondary hover:bg-white hover:text-content-primary hover:shadow-2xs',
     nodeActiveClass:
-      'bg-reaction-improved border-reaction-improved text-white ring-4 ring-reaction-improved/20 shadow-sm',
+      'bg-reaction-improved border-reaction-improved text-white ring-4 ring-reaction-improved/20',
     labelActiveClass: 'text-reaction-improved',
     trackClass: 'bg-reaction-improved/60',
   },
@@ -92,7 +92,7 @@ export const REACTIONS = [
     idleButtonClass:
       'text-content-secondary hover:bg-white hover:text-content-primary hover:shadow-2xs',
     nodeActiveClass:
-      'bg-reaction-first border-reaction-first text-white ring-4 ring-reaction-first/20 shadow-sm',
+      'bg-reaction-first border-reaction-first text-white ring-4 ring-reaction-first/20',
     labelActiveClass: 'text-reaction-first',
     trackClass: 'bg-reaction-first/60',
   },
@@ -117,8 +117,8 @@ export const FEE_STATUSES = [
     value: 'Due',
     label: 'Due',
     badgeClass:
-      'text-amber-700 font-bold bg-amber-50 border border-amber-200',
-    textClass: 'text-amber-600',
+      'text-reaction-stable font-bold bg-reaction-stable-container border border-reaction-stable/25',
+    textClass: 'text-reaction-stable',
   },
 ] as const satisfies readonly FeeStatusOption[];
 

@@ -31,7 +31,7 @@ const GRADES = [
 
 const paneClass = 'rounded-2xl bg-white shadow-xs p-4 flex flex-col gap-2 min-w-0';
 const paneTitleClass = 'font-display text-base font-bold px-1';
-const scrollClass = 'max-h-80 lg:max-h-[calc(100vh-17rem)] overflow-y-auto';
+const scrollClass = 'scroll-fade max-h-80 lg:max-h-[calc(100vh-17rem)] overflow-y-auto';
 const linkClass =
   'rounded-sm font-semibold text-brand-primary underline decoration-dotted decoration-1 underline-offset-[3px] hover:decoration-solid cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary';
 
@@ -162,7 +162,7 @@ export const SymptomBrowser: React.FC<SymptomBrowserProps> = ({
     : (chapters.data ?? []).map((chapter) => ({ chapter }));
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[200px_minmax(0,1.1fr)_minmax(0,1fr)] gap-5 lg:gap-6 items-start">
+    <div className="content-enter grid grid-cols-1 lg:grid-cols-[200px_minmax(0,1.1fr)_minmax(0,1fr)] gap-5 lg:gap-6 items-start">
       <section aria-labelledby="chapters-title" className={paneClass}>
         <h2 id="chapters-title" className={paneTitleClass}>
           Body part
@@ -249,7 +249,7 @@ export const SymptomBrowser: React.FC<SymptomBrowserProps> = ({
             ref={listRef}
             data-list
             onKeyDown={moveThroughList}
-            className={scrollClass}
+            className={`content-enter ${scrollClass}`}
           >
             {symptoms.map((symptom) => {
               const isSelected = symptom.id === place.symptomId;
@@ -407,7 +407,7 @@ const SymptomMedicines: React.FC<{
       ) : (
         <div
           onKeyDown={moveThroughList}
-          className="max-h-96 lg:max-h-[calc(100vh-21rem)] overflow-y-auto"
+          className="scroll-fade-b max-h-96 lg:max-h-[calc(100vh-21rem)] overflow-y-auto"
         >
           {GRADES.map(({ grade, label, badge }) => {
             const medicines = detail.medicines.filter((medicine) => medicine.grade === grade);

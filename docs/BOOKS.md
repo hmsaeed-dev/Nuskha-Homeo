@@ -34,6 +34,11 @@ Nuskha reads Boericke's text and Kent's symptoms once and keeps them in memory
 (`src/services/books.ts`), so a search takes a few milliseconds and does not wait for SQL Server.
 The medicines of a symptom are still read from the database.
 
+Only a search waits for that first read. Opening a medicine, body part or symptom before it has
+finished reads just that page from the database (`src/services/medicine.service.ts`). The books are
+read in small parts, and a part that times out is tried again, because SQL Server is slow to bring
+data in when Windows is short of memory. Migration 008 compresses Kent's tables for the same reason.
+
 `src/utils/bookSearch.ts` lets everyday words find the books' older ones, such as "insomnia" for
 "sleeplessness". The tab says which words it added. Add a pair there only if both words mean the
 same thing.

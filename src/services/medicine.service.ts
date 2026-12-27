@@ -1,4 +1,5 @@
 import { getPool, sql } from '@/db/pool';
+import { readPatiently } from '@/db/readPatiently';
 import { ApiError } from '@/lib/api/response';
 import {
   getAddedWords,
@@ -15,32 +16,48 @@ import {
   StrongestSymptoms,
   Symptom,
   SymptomDetail,
+  SymptomLink,
   SymptomMedicine,
   SymptomSearch,
 } from '@/types/medicines';
-import { getBoericke, getKent, KentBook } from './books';
+import {
+  getBoericke,
+  getBoerickeIfReady,
+  getKent,
+  getKentIfReady,
+  KentBook,
+} from './books';
 
 /**
  * Read-only access to the two reference books behind the Medicines tab. Nothing
  * here writes to the database or reads patients, visits or prescriptions.
  */
 
+/** A `Symptom`, from ref.rubrics as `r`. */
+const SYMPTOM_COLUMNS = `
+  r.id, r.parent_id AS parentId, r.chapter, r.name, r.path, r.see_also AS seeAlso, r.page,
+  r.medicine_count AS medicineCount,
+  CAST(CASE WHEN EXISTS (SELECT 1 FROM ref.rubrics narrower WHERE narrower.parent_id = r.id)
+    THEN 1 ELSE 0 END AS BIT) AS hasChildren`;
+
 export async function listMedicines(): Promise<Medicine[]> {
-  const pool = await getPool();
-  const [medicines, aliases] = await Promise.all([
-    pool.request().query<Omit<Medicine, 'aliases'>>(`
-      SELECT r.code, r.name, r.abbreviation, r.common_name AS commonName
-      FROM ref.remedies r
-      INNER JOIN ref.sources s ON s.id = r.source_id AND s.code = N'boericke'
-      ORDER BY r.name
-    `),
-    pool.request().query<{ code: string; alias: string }>(`
-      SELECT r.code, a.alias
-      FROM ref.remedy_aliases a
-      INNER JOIN ref.remedies r ON r.id = a.remedy_id
-      ORDER BY a.id
-    `),
-  ]).catch((err) => {
+  const [medicines, aliases] = await readPatiently(async () => {
+    const pool = await getPool();
+    return Promise.all([
+      pool.request().query<Omit<Medicine, 'aliases'>>(`
+        SELECT r.code, r.name, r.abbreviation, r.common_name AS commonName
+        FROM ref.remedies r
+        INNER JOIN ref.sources s ON s.id = r.source_id AND s.code = N'boericke'
+        ORDER BY r.name
+      `),
+      pool.request().query<{ code: string; alias: string }>(`
+        SELECT r.code, a.alias
+        FROM ref.remedy_aliases a
+        INNER JOIN ref.remedies r ON r.id = a.remedy_id
+        ORDER BY a.id
+      `),
+    ]);
+  }).catch((err) => {
     // 207 and 208: the database has not had the books' tables added yet.
     if (err instanceof sql.RequestError && (err.number === 207 || err.number === 208)) {
       throw new ApiError(503, 'The medicine books are not set up on this computer yet.');
@@ -58,8 +75,24 @@ export async function listMedicines(): Promise<Medicine[]> {
 }
 
 export async function getMedicineProfile(code: string): Promise<MedicineProfile> {
-  const sections = (await getBoericke()).get(code) ?? [];
-  return { code, sections: sections.map(({ title, body }) => ({ title, body })) };
+  const boericke = getBoerickeIfReady();
+  if (boericke) {
+    const sections = boericke.get(code) ?? [];
+    return { code, sections: sections.map(({ title, body }) => ({ title, body })) };
+  }
+  const { recordset } = await readPatiently(async () =>
+    (await getPool()).request().input('code', sql.NVarChar(30), code).query<{
+      title: string;
+      body: string;
+    }>(`
+      SELECT m.title, m.body
+      FROM ref.remedies r
+      INNER JOIN ref.materia_medica_sections m ON m.remedy_id = r.id
+      WHERE r.code = @code
+      ORDER BY m.sort_order
+    `)
+  );
+  return { code, sections: [...recordset] };
 }
 
 const TEXT_MATCH_LIMIT = 40;
@@ -98,19 +131,29 @@ export async function searchMedicineText(query: string): Promise<MedicineTextMat
 
 /** The symptoms where Kent gives this medicine his highest grade, by body part. */
 export async function getStrongestSymptoms(code: string): Promise<StrongestSymptoms[]> {
-  const [kent, pool] = await Promise.all([getKent(), getPool()]);
-  const { recordset } = await pool.request().input('code', sql.NVarChar(30), code).query<{
-    id: number;
-  }>(`
-    SELECT rr.rubric_id AS id
-    FROM ref.remedies r
-    INNER JOIN ref.rubric_remedies rr ON rr.remedy_id = r.id AND rr.grade = 3
-    WHERE r.code = @code
-    ORDER BY rr.rubric_id
-  `);
+  const kent = getKentIfReady();
+  const newRequest = async () => (await getPool()).request().input('code', sql.NVarChar(30), code);
+  const strongest = `
+    FROM ref.remedies x
+    INNER JOIN ref.rubric_remedies rr ON rr.remedy_id = x.id AND rr.grade = 3`;
+  const symptoms = await readPatiently(async (): Promise<SymptomLink[]> => {
+    const request = await newRequest();
+    if (kent) {
+      const { recordset } = await request.query<{ id: number }>(
+        `SELECT rr.rubric_id AS id ${strongest} WHERE x.code = @code ORDER BY rr.rubric_id`
+      );
+      return recordset.map(({ id }) => kent.byId.get(id)!);
+    }
+    const { recordset } = await request.query<Symptom>(`
+      SELECT ${SYMPTOM_COLUMNS} ${strongest}
+      INNER JOIN ref.rubrics r ON r.id = rr.rubric_id
+      WHERE x.code = @code
+      ORDER BY r.id
+    `);
+    return recordset;
+  });
   const byChapter = new Map<string, StrongestSymptoms>();
-  for (const { id } of recordset) {
-    const { parentId, chapter, name, path, hasChildren } = kent.byId.get(id)!;
+  for (const { id, parentId, chapter, name, path, hasChildren } of symptoms) {
     const group = byChapter.get(chapter) ?? { chapter, symptoms: [] };
     group.symptoms.push({ id, parentId, chapter, name, path, hasChildren });
     byChapter.set(chapter, group);
@@ -118,14 +161,35 @@ export async function getStrongestSymptoms(code: string): Promise<StrongestSympt
   return [...byChapter.values()];
 }
 
-export const listChapters = async (): Promise<string[]> => (await getKent()).chapters;
+export async function listChapters(): Promise<string[]> {
+  const kent = getKentIfReady();
+  if (kent) return kent.chapters;
+  const { recordset } = await readPatiently(async () =>
+    (await getPool()).request().query<{ chapter: string }>(`
+      SELECT chapter FROM ref.rubrics WHERE parent_id IS NULL GROUP BY chapter ORDER BY MIN(id)
+    `)
+  );
+  return recordset.map(({ chapter }) => chapter);
+}
 
 /** The widest symptoms of a chapter, or the ones directly under a symptom. */
 export async function listSymptoms(
   from: { chapter: string } | { parentId: number }
 ): Promise<Symptom[]> {
-  const { under } = await getKent();
-  return under.get('parentId' in from ? from.parentId : from.chapter) ?? [];
+  const kent = getKentIfReady();
+  if (kent) return kent.under.get('parentId' in from ? from.parentId : from.chapter) ?? [];
+  const { recordset } = await readPatiently(async () => {
+    const request = (await getPool()).request();
+    const where =
+      'parentId' in from
+        ? (request.input('parentId', sql.Int, from.parentId), 'r.parent_id = @parentId')
+        : (request.input('chapter', sql.NVarChar(60), from.chapter),
+          'r.parent_id IS NULL AND r.chapter = @chapter');
+    return request.query<Symptom>(
+      `SELECT ${SYMPTOM_COLUMNS} FROM ref.rubrics r WHERE ${where} ORDER BY r.id`
+    );
+  });
+  return [...recordset];
 }
 
 const SEARCH_LIMIT = 60;
@@ -167,24 +231,53 @@ function getTrail({ byId }: KentBook, id: number): Symptom[] {
   return trail;
 }
 
+/** The trail and the "See …" links of one symptom, without the rest of Kent. */
+async function readPlace(id: number): Promise<Pick<SymptomDetail, 'trail' | 'links'>> {
+  const newRequest = async () => (await getPool()).request().input('id', sql.Int, id);
+  // A wider symptom always has a lower id than its narrower ones.
+  const trail = await readPatiently(async () =>
+    (await newRequest()).query<Symptom>(`
+      WITH wider AS (
+        SELECT id, parent_id FROM ref.rubrics WHERE id = @id
+        UNION ALL
+        SELECT up.id, up.parent_id FROM ref.rubrics up INNER JOIN wider ON up.id = wider.parent_id
+      )
+      SELECT ${SYMPTOM_COLUMNS}
+      FROM wider INNER JOIN ref.rubrics r ON r.id = wider.id
+      ORDER BY r.id
+    `)
+  );
+  const links = await readPatiently(async () =>
+    (await newRequest()).query<Symptom>(`
+      SELECT ${SYMPTOM_COLUMNS}
+      FROM ref.rubric_links l INNER JOIN ref.rubrics r ON r.id = l.linked_rubric_id
+      WHERE l.rubric_id = @id
+      ORDER BY r.id
+    `)
+  );
+  return { trail: [...trail.recordset], links: [...links.recordset] };
+}
+
 export async function getSymptom(id: number): Promise<SymptomDetail> {
-  const kent = await getKent();
-  const trail = getTrail(kent, id);
+  const kent = getKentIfReady();
+  const { trail, links } = kent
+    ? {
+        trail: getTrail(kent, id),
+        links: (kent.links.get(id) ?? []).map((linked) => kent.byId.get(linked)!),
+      }
+    : await readPlace(id);
   if (trail.length === 0) throw new ApiError(404, 'Symptom not found.');
 
-  const pool = await getPool();
-  const medicines = await pool.request().input('id', sql.Int, id).query<SymptomMedicine>(`
-    SELECT r.code, r.name, r.abbreviation, rr.grade,
-           CAST(CASE WHEN s.code = N'boericke' THEN 1 ELSE 0 END AS BIT) AS hasProfile
-    FROM ref.rubric_remedies rr
-    INNER JOIN ref.remedies r ON r.id = rr.remedy_id
-    INNER JOIN ref.sources s ON s.id = r.source_id
-    WHERE rr.rubric_id = @id
-    ORDER BY rr.grade DESC, r.name
-  `);
-  return {
-    trail,
-    links: (kent.links.get(id) ?? []).map((linked) => kent.byId.get(linked)!),
-    medicines: medicines.recordset,
-  };
+  const medicines = await readPatiently(async () =>
+    (await getPool()).request().input('id', sql.Int, id).query<SymptomMedicine>(`
+      SELECT r.code, r.name, r.abbreviation, rr.grade,
+             CAST(CASE WHEN s.code = N'boericke' THEN 1 ELSE 0 END AS BIT) AS hasProfile
+      FROM ref.rubric_remedies rr
+      INNER JOIN ref.remedies r ON r.id = rr.remedy_id
+      INNER JOIN ref.sources s ON s.id = r.source_id
+      WHERE rr.rubric_id = @id
+      ORDER BY rr.grade DESC, r.name
+    `)
+  );
+  return { trail, links, medicines: medicines.recordset };
 }

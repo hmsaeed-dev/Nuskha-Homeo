@@ -34,7 +34,9 @@ function buildSqlConfig(): sql.config {
     requestTimeout: 30000,
     pool: {
       max: 10,
-      min: 0,
+      // One connection stays open: a new one can take SQL Server many seconds
+      // when the computer is short of memory.
+      min: 1,
       idleTimeoutMillis: 30000,
     },
     options: {

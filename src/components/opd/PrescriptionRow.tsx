@@ -2,6 +2,7 @@
 
 import React, { useId, useMemo, useState } from 'react';
 import { Droplet, Pill, Trash2 } from 'lucide-react';
+import { FOCUS_RING, fieldClass } from '@/components/ui/Button';
 import { PrescriptionItem, DispensingVehicle, Remedy } from '@/types';
 import { searchRemedies } from '@/utils/remedySearch';
 import {
@@ -34,6 +35,8 @@ export const PrescriptionRow: React.FC<PrescriptionRowProps> = ({
   onRemove,
 }) => {
   const [highlightedIndex, setHighlightedIndex] = useState(0);
+  // Counts medicines chosen from the list, to acknowledge each one.
+  const [pickCount, setPickCount] = useState(0);
 
   const listId = useId();
 
@@ -45,11 +48,12 @@ export const PrescriptionRow: React.FC<PrescriptionRowProps> = ({
 
   const choose = (remedy: Remedy) => {
     onUpdateField('remedy', remedy.name);
+    setPickCount((count) => count + 1);
     onCloseSearch();
     requestAnimationFrame(() => {
       document
         .querySelector<HTMLElement>(
-          `[data-prescription-index="${index}"][data-prescription-field="potency"]`
+          `[data-present] [data-prescription-index="${index}"][data-prescription-field="potency"]`
         )
         ?.focus();
     });
@@ -86,10 +90,17 @@ export const PrescriptionRow: React.FC<PrescriptionRowProps> = ({
   };
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_1.75rem] sm:grid-cols-[minmax(0,1fr)_6rem_10rem_1.75rem] gap-2 items-center">
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_2.25rem] sm:grid-cols-[minmax(0,1fr)_6rem_11rem_2.25rem] gap-2 items-center">
         {/* Remedy Name Input with Autocomplete */}
         <div className="relative min-w-0 col-span-full sm:col-span-1">
-          <div className="flex items-center gap-1.5 px-2.5 py-2 bg-white rounded-lg shadow-2xs border border-border-subtle focus-within:ring-2 focus-within:ring-brand-primary focus-within:border-brand-primary">
+          <div className="relative isolate flex items-center gap-2 h-11 px-3 bg-white rounded-xl border border-border-field focus-within:ring-2 focus-within:ring-brand-primary focus-within:border-brand-primary">
+            {pickCount > 0 && (
+              <span
+                key={pickCount}
+                aria-hidden="true"
+                className="picked-flash absolute inset-0 -z-10 rounded-xl pointer-events-none"
+              />
+            )}
             {prescription.vehicle.includes('Drops') ? (
               <Droplet className="w-4 h-4 text-brand-primary shrink-0" />
             ) : (
@@ -116,7 +127,7 @@ export const PrescriptionRow: React.FC<PrescriptionRowProps> = ({
               onBlur={onCloseSearch}
               onKeyDown={handleInputKeyDown}
               onChange={handleInputChange}
-              className="w-full text-xs font-bold text-content-primary bg-transparent border-0 p-0 focus:outline-none placeholder:text-content-secondary placeholder:font-normal"
+              className="w-full text-sm font-semibold text-content-primary bg-transparent border-0 p-0 focus:outline-none placeholder:text-content-secondary placeholder:font-normal"
               placeholder="Medicine name"
               aria-label={`Medicine ${index + 1}`}
             />
@@ -128,7 +139,7 @@ export const PrescriptionRow: React.FC<PrescriptionRowProps> = ({
               id={listId}
               role="listbox"
               aria-label="Matching remedies"
-              className="absolute z-20 left-0 top-full mt-1 w-full min-w-72 max-w-[calc(100vw-4rem)] bg-white rounded-xl shadow-xl p-1 border border-border-subtle"
+              className="menu-enter absolute z-20 left-0 top-full mt-1 w-full min-w-72 max-w-[calc(100vw-4rem)] bg-white rounded-xl shadow-xl p-1 border border-border-subtle"
             >
               {matches.map(({ remedy, matchedAlias }, optionIndex) => (
                 <li
@@ -165,7 +176,7 @@ export const PrescriptionRow: React.FC<PrescriptionRowProps> = ({
           {isSearchActive && isRemedyListUnavailable && (
             <p
               role="status"
-              className="absolute z-20 left-0 top-full mt-1 w-full min-w-72 max-w-[calc(100vw-4rem)] px-3 py-2 bg-white rounded-xl shadow-xl border border-border-subtle text-xs text-content-secondary"
+              className="menu-enter absolute z-20 left-0 top-full mt-1 w-full min-w-72 max-w-[calc(100vw-4rem)] px-3 py-2 bg-white rounded-xl shadow-xl border border-border-subtle text-xs text-content-secondary"
             >
               The remedy list could not be loaded. You can still type the name.
             </p>
@@ -181,7 +192,7 @@ export const PrescriptionRow: React.FC<PrescriptionRowProps> = ({
             data-opd-focusable
             data-prescription-index={index}
             data-prescription-field="potency"
-            className="w-full px-2 py-2 rounded-lg bg-white shadow-2xs text-xs font-mono font-bold text-brand-primary border border-border-subtle focus:outline-none focus:ring-2 focus:ring-brand-primary cursor-pointer"
+            className={`${fieldClass} h-11 px-2 rounded-xl text-sm font-semibold cursor-pointer`}
           >
             {COMMON_POTENCIES.map((potency) => (
               <option key={potency} value={potency}>
@@ -200,7 +211,7 @@ export const PrescriptionRow: React.FC<PrescriptionRowProps> = ({
             data-opd-focusable
             data-prescription-index={index}
             data-prescription-field="vehicle"
-            className="w-full px-2 py-2 rounded-lg bg-white shadow-2xs text-[11px] font-bold text-content-primary border border-border-subtle focus:outline-none focus:ring-2 focus:ring-brand-primary cursor-pointer"
+            className={`${fieldClass} h-11 px-2 rounded-xl text-sm font-semibold cursor-pointer`}
           >
             {DISPENSING_VEHICLES.map((vehicle) => (
               <option key={vehicle} value={vehicle}>
@@ -218,7 +229,8 @@ export const PrescriptionRow: React.FC<PrescriptionRowProps> = ({
             data-opd-focusable
             data-prescription-index={index}
             data-prescription-field="remove"
-            className="p-1 rounded text-content-secondary hover:text-reaction-aggravated transition-colors cursor-pointer"
+            className={`w-9 h-9 grid place-items-center rounded-xl text-content-secondary hover:text-reaction-aggravated hover:bg-reaction-aggravated-container press cursor-pointer ${FOCUS_RING}`}
+            aria-label={`Remove medicine ${index + 1}`}
             title="Remove medicine"
           >
             <Trash2 className="w-4 h-4" />

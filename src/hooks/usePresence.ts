@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 
 /**
  * Keeps a dialog mounted for the length of its exit transition.
+ * The default length is --motion-modal-exit in globals.css.
  * `isVisible` drives opacity/scale classes; `isMounted` controls rendering.
  */
-export function usePresence(isOpen: boolean, durationMs = 160) {
+export function usePresence(isOpen: boolean, durationMs = 200) {
   const [keepMounted, setKeepMounted] = useState(isOpen);
   const [isVisible, setIsVisible] = useState(isOpen);
 

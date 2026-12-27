@@ -1,5 +1,5 @@
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { Patient, PastVisit, ReactionType, PrescriptionItem } from '@/types';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Patient, PatientSummary, PastVisit, ReactionType, PrescriptionItem } from '@/types';
 import { useSettingsContext } from '@/context/SettingsContext';
 
 async function parseJsonOrThrow<T>(res: Response): Promise<T> {
@@ -17,11 +17,24 @@ function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
 
+/** The part of an open record that the patient list keeps. */
+function toSummary(patient: Patient): PatientSummary {
+  const summary: PatientSummary & { pastVisits?: PastVisit[] } = { ...patient };
+  delete summary.pastVisits;
+  return summary;
+}
+
+/** What is known of the chosen patient's record. Null while it is being read. */
+type OpenRecord = { patient: Patient; error: null } | { patient: null; error: string } | null;
+
 export function usePatients() {
   const { clinicConfig } = useSettingsContext();
 
-  const [patients, setPatients] = useState<Patient[]>([]);
-  const [selectedPatientId, setSelectedPatientId] = useState<string>('');
+  const [patients, setPatients] = useState<PatientSummary[]>([]);
+  const [selectedPatientId, setSelectedId] = useState<string>('');
+  // Only the chosen patient's history is held. The consultation form tells a
+  // first visit from a follow-up by it, so it must never open without it.
+  const [openRecord, setOpenRecord] = useState<OpenRecord>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [todayCount, setTodayCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -30,52 +43,76 @@ export function usePatients() {
   // is set. Failed writes are thrown to the calling form so typed work survives.
   const [error, setError] = useState<string | null>(null);
 
-  // A snapshot of the last server-confirmed list, used to roll back an
-  // optimistic update when a write fails.
-  const patientsRef = useRef<Patient[]>([]);
-  useEffect(() => {
-    patientsRef.current = patients;
-  }, [patients]);
+  // The same choice as selectedPatientId, readable once a request has finished.
+  const selectedIdRef = useRef('');
+  // Numbers each read of the open record, so an older answer never replaces a newer one.
+  const readNumberRef = useRef(0);
 
-  const applyFetchedData = useCallback(
-    (data: { patients: Patient[]; todayCount: number }) => {
-      setPatients(data.patients);
-      patientsRef.current = data.patients;
-      setTodayCount(data.todayCount);
-      setSelectedPatientId((prev) => {
-        if (prev && data.patients.some((p) => p.id === prev)) return prev;
-        return '';
-      });
+  /** Puts a patient confirmed by the server in the list and, if chosen, on screen. */
+  const showPatient = useCallback((patient: Patient) => {
+    setPatients((prev) =>
+      prev.map((item) => (item.id === patient.id ? toSummary(patient) : item))
+    );
+    if (selectedIdRef.current === patient.id) setOpenRecord({ patient, error: null });
+  }, []);
+
+  /** Reads a record afresh. If that fails, one already on screen stays there. */
+  const readPatient = useCallback(
+    async (patientId: string) => {
+      const readNumber = ++readNumberRef.current;
+      const isCurrent = () => readNumber === readNumberRef.current;
+      try {
+        const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}`, {
+          cache: 'no-store',
+        });
+        const { patient } = await parseJsonOrThrow<{ patient: Patient }>(res);
+        if (isCurrent()) showPatient(patient);
+      } catch (err) {
+        console.error('Reading the patient failed:', err);
+        if (!isCurrent() || selectedIdRef.current !== patientId) return;
+        const error = errorMessage(err, 'Failed to open this patient.');
+        setOpenRecord((prev) => (prev?.patient ? prev : { patient: null, error }));
+      }
     },
-    []
+    [showPatient]
   );
 
-  const rollbackTo = useCallback((snapshot: Patient[]) => {
-    setPatients(snapshot);
-    patientsRef.current = snapshot;
-    setSelectedPatientId((prev) =>
-      snapshot.some((p) => p.id === prev) ? prev : ''
-    );
-  }, []);
-
-  const revalidatePatient = useCallback(async (patientId: string) => {
-    const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}`, {
-      cache: 'no-store',
-    });
-    const { patient } = await parseJsonOrThrow<{ patient: Patient }>(res);
-    setPatients((prev) =>
-      prev.map((item) => (item.id === patient.id ? patient : item))
-    );
-    return patient;
-  }, []);
-
+  /** After a write. Someone else may have been opened since; they are left alone. */
   const revalidateInBackground = useCallback(
     (patientId: string) => {
-      void revalidatePatient(patientId).catch((err) => {
-        console.error('Patient revalidation failed:', err);
-      });
+      if (selectedIdRef.current === patientId) void readPatient(patientId);
     },
-    [revalidatePatient]
+    [readPatient]
+  );
+
+  const setSelectedPatientId = useCallback(
+    (patientId: string) => {
+      if (patientId === selectedIdRef.current) return;
+      selectedIdRef.current = patientId;
+      readNumberRef.current++; // Whatever is still on its way is for someone else.
+      setSelectedId(patientId);
+      setOpenRecord(null);
+      if (patientId) void readPatient(patientId);
+    },
+    [readPatient]
+  );
+
+  const retryOpenPatient = useCallback(() => {
+    if (!selectedIdRef.current) return;
+    setOpenRecord(null);
+    void readPatient(selectedIdRef.current);
+  }, [readPatient]);
+
+  const applyFetchedData = useCallback(
+    (data: { patients: PatientSummary[]; todayCount: number }) => {
+      setPatients(data.patients);
+      setTodayCount(data.todayCount);
+      const selectedId = selectedIdRef.current;
+      if (selectedId && !data.patients.some((p) => p.id === selectedId)) {
+        setSelectedPatientId('');
+      }
+    },
+    [setSelectedPatientId]
   );
 
   const refreshPatients = useCallback(async (silent = false) => {
@@ -86,7 +123,7 @@ export function usePatients() {
     try {
       const res = await fetch('/api/patients', { cache: 'no-store' });
       const data = await parseJsonOrThrow<{
-        patients: Patient[];
+        patients: PatientSummary[];
         todayCount: number;
       }>(res);
       applyFetchedData(data);
@@ -105,7 +142,7 @@ export function usePatients() {
 
     fetch('/api/patients', { cache: 'no-store' })
       .then((res) =>
-        parseJsonOrThrow<{ patients: Patient[]; todayCount: number }>(res)
+        parseJsonOrThrow<{ patients: PatientSummary[]; todayCount: number }>(res)
       )
       .then((data) => {
         if (!active) return;
@@ -126,16 +163,13 @@ export function usePatients() {
   }, [applyFetchedData]);
 
   // No fallback: OPD stays empty until the doctor chooses a patient.
-  const selectedPatient = useMemo<Patient | null>(
-    () => patients.find((p) => p.id === selectedPatientId) ?? null,
-    [patients, selectedPatientId]
-  );
+  const selectedPatient = openRecord?.patient ?? null;
+  const openPatientError = openRecord?.error ?? null;
 
   const registerPatient = useCallback(
     async (
       newPatientData: Omit<Patient, 'id' | 'pastVisits'> & { initialFee: number }
     ): Promise<Patient> => {
-      const snapshot = patientsRef.current;
       setIsSaving(true);
       try {
         const res = await fetch('/api/patients', {
@@ -158,8 +192,12 @@ export function usePatients() {
           todayCount?: number;
         }>(res);
 
-        setPatients((prev) => [patient, ...prev.filter((p) => p.id !== patient.id)]);
-        setSelectedPatientId(patient.id);
+        setPatients((prev) => [toSummary(patient), ...prev.filter((p) => p.id !== patient.id)]);
+        // Chosen here without reading the record: the server has just sent it.
+        selectedIdRef.current = patient.id;
+        readNumberRef.current++;
+        setSelectedId(patient.id);
+        setOpenRecord({ patient, error: null });
         if (typeof nextTodayCount === 'number') {
           setTodayCount(nextTodayCount);
         }
@@ -167,14 +205,11 @@ export function usePatients() {
         // server-derived labels/derived fields without hand-maintaining them.
         revalidateInBackground(patient.id);
         return patient;
-      } catch (err) {
-        rollbackTo(snapshot);
-        throw err;
       } finally {
         setIsSaving(false);
       }
     },
-    [revalidateInBackground, rollbackTo]
+    [revalidateInBackground]
   );
 
   const saveConsultation = useCallback(
@@ -190,7 +225,6 @@ export function usePatients() {
       if (!selectedPatient) return undefined;
 
       const targetId = selectedPatient.id;
-      const snapshot = patientsRef.current;
       setIsSaving(true);
       try {
         const idempotencyKey =
@@ -223,51 +257,45 @@ export function usePatients() {
 
         // Patch with the server's visit. It may be today's registration visit,
         // now completed, in which case it replaces the existing entry.
-        const canonicalDate = visit.clinicDate;
-        setPatients((prev) =>
-          prev.map((patient) => {
-            if (patient.id !== targetId) return patient;
-            if (patient.pastVisits.some((v) => v.id === visit.id)) {
-              return {
+        const isNewVisit = !selectedPatient.pastVisits.some((v) => v.id === visit.id);
+        const withVisit = <T extends PatientSummary>(patient: T): T =>
+          isNewVisit
+            ? {
                 ...patient,
-                pastVisits: patient.pastVisits.map((v) =>
-                  v.id === visit.id ? visit : v
-                ),
-              };
-            }
-            return {
-              ...patient,
-              totalVisits: patient.totalVisits + 1,
-              lastVisitDate: visit.date,
-              ...(canonicalDate
-                ? {
-                    lastVisitClinicDate:
-                      !patient.lastVisitClinicDate ||
-                      canonicalDate > patient.lastVisitClinicDate
-                        ? canonicalDate
-                        : patient.lastVisitClinicDate,
-                  }
-                : {}),
-              pastVisits: [visit, ...patient.pastVisits],
-            };
-          })
+                totalVisits: patient.totalVisits + 1,
+                lastVisitDate: visit.date,
+                lastVisitClinicDate: visit.clinicDate ?? patient.lastVisitClinicDate,
+              }
+            : patient;
+        setPatients((prev) =>
+          prev.map((patient) => (patient.id === targetId ? withVisit(patient) : patient))
         );
+        setOpenRecord((prev) => {
+          // Closed, or opened again since and perhaps read with this visit in it.
+          if (prev?.patient !== selectedPatient) return prev;
+          const { pastVisits } = selectedPatient;
+          return {
+            error: null,
+            patient: {
+              ...withVisit(selectedPatient),
+              pastVisits: isNewVisit
+                ? [visit, ...pastVisits]
+                : pastVisits.map((v) => (v.id === visit.id ? visit : v)),
+            },
+          };
+        });
         setTodayCount(nextTodayCount);
         revalidateInBackground(targetId);
         return visit;
-      } catch (err) {
-        rollbackTo(snapshot);
-        throw err;
       } finally {
         setIsSaving(false);
       }
     },
-    [clinicConfig.defaultCourseDays, revalidateInBackground, rollbackTo, selectedPatient]
+    [clinicConfig.defaultCourseDays, revalidateInBackground, selectedPatient]
   );
 
   const updatePatient = useCallback(
     async (updatedPatient: Patient): Promise<Patient> => {
-      const snapshot = patientsRef.current;
       setIsSaving(true);
       try {
         const res = await fetch(`/api/patients/${encodeURIComponent(updatedPatient.id)}`, {
@@ -285,24 +313,18 @@ export function usePatients() {
         });
 
         const { patient } = await parseJsonOrThrow<{ patient: Patient }>(res);
-        setPatients((prev) =>
-          prev.map((item) => (item.id === patient.id ? patient : item))
-        );
+        showPatient(patient);
         revalidateInBackground(patient.id);
         return patient;
-      } catch (err) {
-        rollbackTo(snapshot);
-        throw err;
       } finally {
         setIsSaving(false);
       }
     },
-    [revalidateInBackground, rollbackTo]
+    [revalidateInBackground, showPatient]
   );
 
   const settlePatientDues = useCallback(
     async (patientId: string): Promise<void> => {
-      const snapshot = patientsRef.current;
       setIsSaving(true);
       try {
         const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/settle-dues`, {
@@ -312,23 +334,17 @@ export function usePatients() {
 
         // The server returns the canonical patient so editedAt and feeStatus
         // cannot drift between client and database.
-        setPatients((prev) =>
-          prev.map((item) => (item.id === patient.id ? patient : item))
-        );
+        showPatient(patient);
         revalidateInBackground(patient.id);
-      } catch (err) {
-        rollbackTo(snapshot);
-        throw err;
       } finally {
         setIsSaving(false);
       }
     },
-    [revalidateInBackground, rollbackTo]
+    [revalidateInBackground, showPatient]
   );
 
   const deletePatient = useCallback(
     async (patientId: string): Promise<void> => {
-      const snapshot = patientsRef.current;
       setIsSaving(true);
       try {
         const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}`, {
@@ -336,24 +352,16 @@ export function usePatients() {
         });
         await parseJsonOrThrow<{ archived: boolean }>(res);
 
-        setPatients((prev) => {
-          const remaining = prev.filter((p) => p.id !== patientId);
-          if (selectedPatientId === patientId) {
-            setSelectedPatientId('');
-          }
-          return remaining;
-        });
+        setPatients((prev) => prev.filter((p) => p.id !== patientId));
+        if (selectedIdRef.current === patientId) setSelectedPatientId('');
         void refreshPatients(true).catch((err) => {
           console.error('Post-delete revalidation failed:', err);
         });
-      } catch (err) {
-        rollbackTo(snapshot);
-        throw err;
       } finally {
         setIsSaving(false);
       }
     },
-    [refreshPatients, rollbackTo, selectedPatientId]
+    [refreshPatients, setSelectedPatientId]
   );
 
   return {
@@ -361,6 +369,8 @@ export function usePatients() {
     selectedPatient,
     selectedPatientId,
     setSelectedPatientId,
+    openPatientError,
+    retryOpenPatient,
     searchQuery,
     setSearchQuery,
     todayCount,

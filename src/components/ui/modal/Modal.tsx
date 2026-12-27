@@ -3,6 +3,7 @@
 import React, { useEffect, useEffectEvent, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, type LucideIcon } from 'lucide-react';
+import { Notice } from '@/components/ui/Notice';
 import { usePresence } from '@/hooks/usePresence';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 
@@ -112,8 +113,10 @@ export const Modal: React.FC<ModalProps> = ({
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) requestClose();
       }}
+      data-visible={isVisible}
+      // On its way out it no longer covers the page for the mouse.
       className={`modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 sm:p-6 ${
-        isVisible ? 'opacity-100' : 'opacity-0'
+        isVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
       }`}
     >
       <div
@@ -122,17 +125,18 @@ export const Modal: React.FC<ModalProps> = ({
         aria-modal="true"
         aria-labelledby={`${id}-title`}
         tabIndex={-1}
-        className={`modal-surface w-full ${SIZE_CLASS[size]} max-h-full bg-[#fdfcfb] text-content-primary rounded-[20px] shadow-2xl border border-border-subtle flex flex-col overflow-hidden focus:outline-none ${
-          isVisible ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+        className={`modal-surface w-full ${SIZE_CLASS[size]} max-h-full bg-white text-content-primary rounded-2xl shadow-2xl border border-border-subtle flex flex-col overflow-hidden focus:outline-none ${
+          isVisible ? 'opacity-100 scale-100' : 'opacity-0 scale-[0.97]'
         } ${className}`}
       >
         <header className="shrink-0 px-5 sm:px-8 py-5 flex items-center gap-4 border-b border-border-subtle">
           <div
-            className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shrink-0 ${
-              tone === 'danger' ? 'bg-rose-100 text-rose-600' : 'bg-[#dcefe9] text-brand-primary-dark'
+            className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shrink-0 ${
+              tone === 'danger' ? 'bg-reaction-aggravated-container text-reaction-aggravated'
+                : 'bg-brand-primary-container text-brand-primary-dark'
             }`}
           >
-            <Icon className="w-6 h-6 sm:w-7 sm:h-7" />
+            <Icon className="w-6 h-6" />
           </div>
           <div className="flex-1 min-w-0">
             <h2
@@ -142,7 +146,7 @@ export const Modal: React.FC<ModalProps> = ({
               {title}
             </h2>
             {subtitle && (
-              <p className="mt-1 text-sm font-medium text-content-primary/75">{subtitle}</p>
+              <p className="mt-1 text-sm text-content-secondary">{subtitle}</p>
             )}
           </div>
           <button
@@ -151,7 +155,7 @@ export const Modal: React.FC<ModalProps> = ({
             disabled={isBusy}
             title="Close (Esc)"
             aria-label="Close"
-            className="self-start p-2 -mr-2 rounded-lg text-brand-primary-dark hover:bg-brand-surface-subtle transition-colors cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+            className="self-start p-2 -mr-2 rounded-lg text-brand-primary-dark hover:bg-brand-surface-subtle press cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
           >
             <X className="w-6 h-6" strokeWidth={1.8} />
           </button>
@@ -180,28 +184,6 @@ export const ModalFooter: React.FC<{ children: React.ReactNode }> = ({ children 
   </footer>
 );
 
-const BUTTON_CLASS = {
-  primary: 'px-7 bg-brand-primary text-white shadow-sm hover:bg-brand-primary-hover',
-  danger: 'px-7 bg-rose-600 text-white shadow-sm hover:bg-rose-700',
-  secondary:
-    'px-6 border border-[#b8c2be] text-content-primary hover:bg-brand-surface-subtle',
-} as const;
-
-export const ModalButton: React.FC<
-  React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof BUTTON_CLASS }
-> = ({ variant = 'secondary', className = '', type = 'button', ...props }) => (
-  <button
-    type={type}
-    className={`h-12 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-primary ${BUTTON_CLASS[variant]} ${className}`}
-    {...props}
-  />
-);
-
 export const ModalError: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div
-    role="alert"
-    className="px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold"
-  >
-    {children}
-  </div>
+  <Notice tone="error">{children}</Notice>
 );

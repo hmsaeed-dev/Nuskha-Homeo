@@ -1,14 +1,17 @@
 'use client';
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { AlertTriangle, RefreshCw, Stethoscope } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { PatientSearchBar } from '@/components/patients/PatientSearchBar';
 import { HistoryTimelineRail } from '@/components/history/HistoryTimelineRail';
 import { UnfinishedConsultations } from '@/components/opd/UnfinishedConsultations';
 import { ConsultationComposer } from '@/components/opd/ConsultationComposer';
 import { usePatientsContext } from '@/context/PatientsContext';
+import { PatientSkeleton } from '@/components/opd/PatientSkeleton';
+import { ReferenceError } from '@/components/medicines/ReferenceMessage';
 import { BrandedLoader } from '@/components/ui/BrandedLoader';
-import type { Patient } from '@/types';
+import type { PatientSummary } from '@/types';
 import { isDialogOpen } from '@/utils/dialog';
 import { useOpdKeyboardNavigation } from '@/hooks/useOpdKeyboardNavigation';
 
@@ -19,7 +22,10 @@ export default function OpdPage() {
   const {
     patients,
     selectedPatient,
+    selectedPatientId,
     setSelectedPatientId,
+    openPatientError,
+    retryOpenPatient,
     searchQuery,
     setSearchQuery,
     saveConsultation,
@@ -29,6 +35,9 @@ export default function OpdPage() {
     openNewPatient,
     setFocusedVisitId,
   } = usePatientsContext();
+
+  // Coming back from another page, the page itself already fades in.
+  const [hasWaited] = useState(isLoading);
 
   // Focus search input on Alt+S or '/' when on OPD page
   useEffect(() => {
@@ -52,14 +61,15 @@ export default function OpdPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const openPatient = (patient: Patient) => {
+  const openPatient = (patient: PatientSummary) => {
     setSelectedPatientId(patient.id);
     setFocusedVisitId(null);
     setSearchQuery('');
+    window.scrollTo({ top: 0 });
   };
 
   // With nobody selected, the doctor can start typing straight away
-  const isWaitingForPatient = !isLoading && !error && !selectedPatient;
+  const isWaitingForPatient = !isLoading && !error && !selectedPatientId;
   useEffect(() => {
     if (isWaitingForPatient && !isDialogOpen()) searchInputRef.current?.focus();
   }, [isWaitingForPatient]);
@@ -72,6 +82,7 @@ export default function OpdPage() {
     if (saved) {
       searchInputRef.current?.focus();
       searchInputRef.current?.select();
+      window.scrollTo({ top: 0 });
     }
     return saved;
   };
@@ -83,29 +94,27 @@ export default function OpdPage() {
   if (error) {
     return (
       <main className="flex-1 p-6 flex items-center justify-center">
-        <div className="max-w-md w-full bg-white rounded-2xl p-6 shadow-sm border border-rose-200 flex flex-col gap-3 text-center">
-          <div className="w-11 h-11 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+        <div className="max-w-md w-full bg-white rounded-2xl p-6 shadow-xs flex flex-col gap-3 text-center">
+          <div className="w-11 h-11 rounded-xl bg-reaction-aggravated-container text-reaction-aggravated flex items-center justify-center mx-auto">
             <AlertTriangle className="w-5 h-5" />
           </div>
           <h2 className="font-display text-lg font-bold text-content-primary">
-            Database Connection Unavailable
+            Database connection unavailable
           </h2>
-          <p className="text-xs text-content-secondary leading-relaxed">{error}</p>
-          <button
-            type="button"
-            onClick={() => void refreshPatients()}
-            className="mt-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-primary hover:bg-brand-primary-hover text-white text-xs font-bold cursor-pointer transition-colors"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Retry Connection
-          </button>
+          <p className="text-sm text-content-secondary leading-relaxed">{error}</p>
+          <Button variant="primary" className="mt-1" onClick={() => void refreshPatients()}>
+            <RefreshCw className="w-4 h-4" />
+            Retry
+          </Button>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="content-reveal flex-1 p-4 sm:p-5 lg:p-6 flex flex-col gap-5">
+    <main
+      className={`isolate flex-1 p-4 sm:p-5 lg:p-6 flex flex-col gap-5 ${hasWaited ? 'content-enter' : ''}`}
+    >
       <PatientSearchBar
         patients={patients}
         query={searchQuery}
@@ -117,25 +126,33 @@ export default function OpdPage() {
 
       <UnfinishedConsultations
         patients={patients}
-        currentPatientId={selectedPatient?.id}
+        currentPatientId={selectedPatientId}
         onOpen={openPatient}
       />
 
       {selectedPatient ? (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(290px,1fr)_minmax(0,2fr)] gap-5 lg:gap-6 items-start">
-          <div data-opd-column="history" className="min-w-0">
-            <HistoryTimelineRail key={selectedPatient.id} patient={selectedPatient} />
+        <div
+          key={selectedPatient.id}
+          className="content-enter grid grid-cols-1 lg:grid-cols-[minmax(290px,1fr)_minmax(0,2fr)] gap-5 lg:gap-6 items-start"
+        >
+          <div data-opd-column="history" className="contents lg:block min-w-0">
+            <HistoryTimelineRail patient={selectedPatient} />
           </div>
           <div data-opd-column="editor" className="min-w-0">
             <ConsultationComposer
-              key={selectedPatient.id}
               patient={selectedPatient}
               onSaveConsultation={handleSaveConsultation}
             />
           </div>
         </div>
+      ) : openPatientError ? (
+        <div className="rounded-2xl bg-white shadow-xs">
+          <ReferenceError message={openPatientError} onRetry={retryOpenPatient} />
+        </div>
+      ) : selectedPatientId ? (
+        <PatientSkeleton />
       ) : (
-        <div className="flex-1 min-h-72 flex flex-col items-center justify-center gap-3 text-center">
+        <div className="content-enter flex-1 min-h-72 flex flex-col items-center justify-center gap-3 text-center">
           <span className="w-14 h-14 rounded-full bg-brand-primary-container text-brand-primary-dark flex items-center justify-center">
             <Stethoscope className="w-7 h-7" />
           </span>

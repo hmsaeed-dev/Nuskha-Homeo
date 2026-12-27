@@ -1,12 +1,11 @@
 import React from 'react';
 import { type LucideIcon } from 'lucide-react';
+import { FOCUS_RING, fieldClass } from '@/components/ui/Button';
 
 /** Shared look for text inputs and selects inside popups. */
-export const modalInputClass =
-  'w-full h-[50px] pl-12 pr-4 rounded-[20px] bg-[#f0f3f2] border border-[#d7dfdc] text-base text-content-primary placeholder:text-content-secondary focus:outline-none focus:ring-2 focus:ring-brand-primary focus:bg-white transition-all';
+export const modalInputClass = `${fieldClass} h-12 pl-12 pr-4 rounded-xl text-base`;
 
-const labelClass =
-  'text-base font-semibold leading-5 text-content-primary border-l-[3px] border-brand-primary pl-2';
+const labelClass = 'text-sm font-semibold leading-5 text-content-primary';
 
 interface ModalFieldProps {
   label: string;
@@ -64,13 +63,13 @@ export function ModalChoice<T extends string>({
             type="button"
             aria-pressed={value === optionValue}
             onClick={() => onChange(optionValue)}
-            className={`h-[66px] rounded-[22px] border flex flex-col items-center justify-center gap-1 text-sm font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-primary ${
+            className={`h-16 rounded-xl border flex flex-col items-center justify-center gap-1 text-sm font-semibold press cursor-pointer ${FOCUS_RING} ${
               value === optionValue
-                ? 'bg-brand-primary text-white border-brand-primary shadow-sm'
-                : 'bg-[#f0f3f2] text-content-primary border-[#d7dfdc] hover:bg-[#e9efed]'
+                ? 'bg-brand-primary text-white border-brand-primary'
+                : 'bg-white text-content-primary border-border-field hover:bg-brand-surface'
             }`}
           >
-            <Icon className="w-[22px] h-[22px]" strokeWidth={2.2} />
+            <Icon className="w-5 h-5" strokeWidth={2.2} />
             {optionLabel}
           </button>
         ))}

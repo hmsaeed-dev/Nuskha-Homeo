@@ -5,9 +5,12 @@
 -- 1. Leave memory for Windows and Nuskha. Applies to every database on this SQL
 --    Server. 1536 MB suits a computer with 8 GB; the Express edition uses about
 --    1.4 GB at most by itself. To undo, set it back to 2147483647.
+--    The minimum stops SQL Server from giving nearly all of it up when Windows
+--    runs short, which made queries and connections time out. To undo, set it to 0.
 EXEC sys.sp_configure N'show advanced options', 1;
 RECONFIGURE;
 EXEC sys.sp_configure N'max server memory (MB)', 1536;
+EXEC sys.sp_configure N'min server memory (MB)', 768;
 RECONFIGURE;
 GO
 
@@ -19,5 +22,6 @@ GO
 
 SELECT
   (SELECT CAST(value_in_use AS INT) FROM sys.configurations WHERE name = N'max server memory (MB)') AS max_memory_mb,
+  (SELECT CAST(value_in_use AS INT) FROM sys.configurations WHERE name = N'min server memory (MB)') AS min_memory_mb,
   (SELECT recovery_model_desc FROM sys.databases WHERE name = N'NuskhaDB') AS nuskha_log_mode;
 GO

@@ -2,25 +2,26 @@
 
 import React, { useId, useMemo, useState } from 'react';
 import { Search, UserRoundPlus } from 'lucide-react';
-import { Patient } from '@/types';
+import { Button, fieldClass } from '@/components/ui/Button';
+import { PatientSummary } from '@/types';
 
 const MAX_RESULTS = 8;
 
 interface PatientSearchBarProps {
-  patients: Patient[];
+  patients: PatientSummary[];
   query: string;
   onQueryChange: (query: string) => void;
-  onSelectPatient: (patient: Patient) => void;
+  onSelectPatient: (patient: PatientSummary) => void;
   /** Opens registration, which picks up whatever has been typed here. */
   onRegisterNew: () => void;
   inputRef: React.RefObject<HTMLInputElement | null>;
 }
 
 /** Matches on any identifying detail; names that start with the query come first. */
-function findPatients(patients: Patient[], query: string): Patient[] {
+function findPatients(patients: PatientSummary[], query: string): PatientSummary[] {
   const q = query.toLowerCase().trim();
   if (!q) return [];
-  const startsWithQuery = (patient: Patient) => patient.fullName.toLowerCase().startsWith(q);
+  const startsWithQuery = (patient: PatientSummary) => patient.fullName.toLowerCase().startsWith(q);
   return patients
     .filter((patient) =>
       [patient.fullName, patient.relativeName, patient.phone, patient.mrn, patient.locality].some(
@@ -87,7 +88,12 @@ export const PatientSearchBar: React.FC<PatientSearchBarProps> = ({
     }`;
 
   return (
-    <div className="flex items-center gap-3" data-opd-column="patients">
+    // Sticks right under the header. The background, and the strip above it, hide
+    // the page as it scrolls behind the gaps and the header's rounded corners.
+    <div
+      className="sticky top-17 z-40 -mx-1 px-1 -my-3 py-3 flex items-center gap-3 bg-brand-surface before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-brand-surface"
+      data-opd-column="patients"
+    >
       <div
         className="relative flex-1 min-w-0"
         onBlur={(event) => {
@@ -116,17 +122,17 @@ export const PatientSearchBar: React.FC<PatientSearchBarProps> = ({
           }}
           onKeyDown={handleKeyDown}
           placeholder="Search patient by name, phone or area"
-          className="w-full h-12 pl-12 pr-4 rounded-2xl bg-white border border-border-subtle text-base font-medium text-content-primary placeholder:text-content-secondary placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-brand-primary shadow-2xs"
+          className={`${fieldClass} h-12 pl-12 pr-4 rounded-2xl text-base font-medium`}
         />
 
         {showResults && (
-          <div className="absolute z-20 inset-x-0 top-full mt-2 p-1.5 bg-white rounded-2xl border border-border-subtle shadow-xl">
+          <div className="menu-enter absolute z-20 inset-x-0 top-full mt-2 p-1.5 bg-white rounded-2xl border border-border-subtle shadow-xl">
             {results.length === 0 && (
               <p className="px-4 py-2.5 text-sm text-content-secondary">
                 No patient matches “{typed}”.
               </p>
             )}
-            <ul id={listId} role="listbox" aria-label="Matching patients" className="max-h-[60vh] overflow-y-auto">
+            <ul id={listId} role="listbox" aria-label="Matching patients" className="scroll-fade max-h-[60vh] overflow-y-auto">
               {results.map((patient, index) => (
                 <li
                   key={patient.id}
@@ -182,16 +188,17 @@ export const PatientSearchBar: React.FC<PatientSearchBarProps> = ({
         )}
       </div>
 
-      <button
-        type="button"
+      <Button
+        variant="primary"
+        size="lg"
         onClick={onRegisterNew}
         data-opd-focusable
+        aria-label="New Patient"
         title="Register a new patient (F2)"
-        className="h-12 px-4 sm:px-5 shrink-0 inline-flex items-center gap-2 rounded-2xl bg-brand-primary text-white text-sm font-semibold shadow-sm active:scale-[0.98] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-primary"
       >
         <UserRoundPlus className="w-5 h-5" />
         <span className="hidden sm:inline">New Patient</span>
-      </button>
+      </Button>
     </div>
   );
 };

@@ -2,6 +2,9 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type { DbConfig } from './dbTools';
 
 contextBridge.exposeInMainWorld('nuskhaDesktop', {
+  /** Resolves when the preview is closed. */
+  printPreview: (title: string): Promise<void> => ipcRenderer.invoke('nuskha:print-preview', title),
+
   getSetupState: (): Promise<{
     config: DbConfig;
     errorMessage: string | null;

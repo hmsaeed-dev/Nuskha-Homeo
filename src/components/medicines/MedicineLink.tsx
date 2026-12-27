@@ -104,7 +104,7 @@ const MedicinePreview: React.FC<{ id: string; code: string; anchor: DOMRect }> =
           ? { top: anchor.bottom + 6 }
           : { bottom: window.innerHeight - anchor.top + 6 }),
       }}
-      className="fixed z-50 pointer-events-none rounded-xl bg-white border border-border-subtle shadow-lg p-3.5 text-left text-sm text-content-primary animate-in fade-in"
+      className="fixed z-50 pointer-events-none rounded-xl bg-white border border-border-subtle shadow-lg p-3.5 text-left text-sm text-content-primary menu-enter"
     >
       <p className="font-bold">{medicine.name}</p>
       {medicine.commonName && (

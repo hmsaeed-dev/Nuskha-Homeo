@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useReference } from '@/hooks/useReference';
 import { Medicine, MedicineProfile } from '@/types/medicines';
 import { SearchTerm } from '@/utils/bookSearch';
+import { prefersReducedMotion } from '@/utils/reducedMotion';
 import { splitModalities, splitRelationship } from '@/utils/materiaMedica';
 import { BookText, MarkedText } from './BookText';
 import { ReferenceEmpty, ReferenceError, ReferenceLoading } from './ReferenceMessage';
@@ -13,8 +14,6 @@ import { StrongestSymptomsSection } from './StrongestSymptomsSection';
 /** Clears the header that stays at the top of the page. */
 const sectionClass = 'mt-6 scroll-mt-60';
 const headingClass = 'text-base font-bold leading-5 border-l-[3px] border-brand-primary pl-2';
-
-const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface PageSection {
   id: string;
@@ -47,6 +46,8 @@ export const MedicineProfileCard: React.FC<MedicineProfileCardProps> = ({
   const { data, error, isLoading, retry } = useReference<MedicineProfile>(
     `/api/medicines/${encodeURIComponent(medicine.code)}`
   );
+  // Read before, it is simply there: stepping through medicines stays instant.
+  const [hasWaited] = useState(isLoading);
   const contentRef = useRef<HTMLDivElement>(null);
 
   const all = (data?.sections ?? []).map((section, index) => ({
@@ -106,7 +107,7 @@ export const MedicineProfileCard: React.FC<MedicineProfileCardProps> = ({
                 onClick={() => to && onStep(to.code)}
                 aria-label={to ? `${label}: ${to.name}` : label}
                 title={to?.name}
-                className="w-9 h-9 grid place-items-center rounded-lg hover:bg-white/15 disabled:opacity-40 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="w-9 h-9 grid place-items-center rounded-lg hover:bg-white/15 disabled:opacity-40 disabled:hover:bg-transparent press cursor-pointer disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <Icon className="w-5 h-5" />
               </button>
@@ -116,7 +117,11 @@ export const MedicineProfileCard: React.FC<MedicineProfileCardProps> = ({
       </header>
 
       <div className="p-5 sm:p-6 xl:grid xl:grid-cols-[minmax(0,1fr)_132px] xl:gap-8">
-        <div ref={contentRef} className="min-w-0">
+        <div
+          ref={contentRef}
+          key={String(isLoading)}
+          className={`min-w-0 ${hasWaited && !isLoading ? 'content-enter' : ''}`}
+        >
           {isLoading && <ReferenceLoading rows={9} />}
           {error && <ReferenceError message={error} onRetry={retry} />}
           {data && all.length === 0 && (
@@ -266,7 +271,7 @@ const PageContents: React.FC<{ sections: PageSection[] }> = ({ sections }) => {
                   behavior: prefersReducedMotion() ? 'auto' : 'smooth',
                 })
               }
-              className={`w-full text-left px-2.5 py-[3px] rounded-lg text-xs transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary ${
+              className={`w-full text-left px-2.5 py-1 rounded-lg text-xs transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary ${
                 current === id
                   ? 'bg-brand-primary-container text-brand-primary-dark font-bold'
                   : 'text-content-secondary font-medium hover:bg-brand-surface'

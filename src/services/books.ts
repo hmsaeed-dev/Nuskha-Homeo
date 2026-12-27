@@ -1,4 +1,5 @@
 import { getPool, sql } from '@/db/pool';
+import { readPatiently } from '@/db/readPatiently';
 import { toSearchText } from '@/utils/bookSearch';
 import { Symptom } from '@/types/medicines';
 
@@ -6,6 +7,9 @@ import { Symptom } from '@/types/medicines';
  * Boericke and Kent, read from the database once and then kept in memory. The
  * books never change while Nuskha is open, and searching tens of thousands of
  * lines here takes a few milliseconds without holding up patient records.
+ *
+ * Only a search waits for a whole book. Opening a page uses the copy here if it
+ * is ready, and otherwise reads just that page (see medicine.service.ts).
  */
 
 export interface MedicineSection {
@@ -39,6 +43,9 @@ interface RubricRow {
 const kept = globalThis as unknown as {
   __nuskhaBoericke?: Promise<Map<string, MedicineSection[]>>;
   __nuskhaKent?: Promise<KentBook>;
+  /** Set once the whole book has been read. */
+  __nuskhaBoerickeReady?: Map<string, MedicineSection[]>;
+  __nuskhaKentReady?: KentBook;
   /** What has been read of Kent so far. */
   __nuskhaKentRows?: RubricRow[];
 };
@@ -49,41 +56,59 @@ const add = <K, V>(groups: Map<K, V[]>, key: K, value: V): void => {
   else groups.set(key, [value]);
 };
 
+// Small enough for a SQL Server that has little memory left to work with.
+const REMEDIES_PER_READ = 100;
+const RUBRICS_PER_READ = 1000;
+
 async function readBoericke(): Promise<Map<string, MedicineSection[]>> {
-  const pool = await getPool();
-  const { recordset } = await pool.request().query<{ code: string; title: string; body: string }>(`
-    SELECT r.code, m.title, m.body
-    FROM ref.materia_medica_sections m
-    INNER JOIN ref.remedies r ON r.id = m.remedy_id
-    ORDER BY m.remedy_id, m.sort_order
-  `);
   const sections = new Map<string, MedicineSection[]>();
-  for (const row of recordset) {
-    add(sections, row.code, { ...row, searchText: toSearchText(row.body) });
+  const { recordset: range } = await readPatiently(async () =>
+    (await getPool())
+      .request()
+      .query<{ last: number | null }>('SELECT MAX(remedy_id) AS last FROM ref.materia_medica_sections')
+  );
+  const last = range[0].last ?? 0;
+  for (let after = 0; after < last; after += REMEDIES_PER_READ) {
+    const { recordset } = await readPatiently(async () =>
+      (await getPool())
+        .request()
+        .input('after', sql.Int, after)
+        .input('upTo', sql.Int, after + REMEDIES_PER_READ)
+        .query<{ code: string; title: string; body: string }>(`
+          SELECT r.code, m.title, m.body
+          FROM ref.materia_medica_sections m
+          INNER JOIN ref.remedies r ON r.id = m.remedy_id
+          WHERE m.remedy_id > @after AND m.remedy_id <= @upTo
+          ORDER BY m.remedy_id, m.sort_order
+        `)
+    );
+    for (const row of recordset) {
+      add(sections, row.code, { ...row, searchText: toSearchText(row.body) });
+    }
   }
   return sections;
 }
 
-/** Small enough that patient records are never kept waiting behind the book. */
-const RUBRICS_PER_READ = 4000;
-
 async function readKent(): Promise<KentBook> {
-  const pool = await getPool();
-  const linked = await pool.request().query<{ rubric_id: number; linked_rubric_id: number }>(
-    'SELECT rubric_id, linked_rubric_id FROM ref.rubric_links ORDER BY rubric_id, linked_rubric_id'
+  const linked = await readPatiently(async () =>
+    (await getPool()).request().query<{ rubric_id: number; linked_rubric_id: number }>(
+      'SELECT rubric_id, linked_rubric_id FROM ref.rubric_links ORDER BY rubric_id, linked_rubric_id'
+    )
   );
   // When SQL Server stops answering part-way, the next attempt goes on from there.
   const rubrics = (kept.__nuskhaKentRows ??= []);
   for (let isMore = true; isMore; ) {
-    const { recordset } = await pool
-      .request()
-      .input('count', sql.Int, RUBRICS_PER_READ)
-      .input('after', sql.Int, rubrics.at(-1)?.id ?? 0).query<RubricRow>(`
-        SELECT TOP (@count) id, parent_id, chapter, name, see_also, page, medicine_count
-        FROM ref.rubrics
-        WHERE id > @after
-        ORDER BY id
-      `);
+    const { recordset } = await readPatiently(async () =>
+      (await getPool())
+        .request()
+        .input('count', sql.Int, RUBRICS_PER_READ)
+        .input('after', sql.Int, rubrics.at(-1)?.id ?? 0).query<RubricRow>(`
+          SELECT TOP (@count) id, parent_id, chapter, name, see_also, page, medicine_count
+          FROM ref.rubrics
+          WHERE id > @after
+          ORDER BY id
+        `)
+    );
     rubrics.push(...recordset);
     isMore = recordset.length === RUBRICS_PER_READ;
   }
@@ -126,23 +151,41 @@ async function readKent(): Promise<KentBook> {
 
 /** Each medicine's sections in book order, by medicine code. */
 export function getBoericke(): Promise<Map<string, MedicineSection[]>> {
-  kept.__nuskhaBoericke ??= readBoericke().catch((err) => {
-    kept.__nuskhaBoericke = undefined; // Read it again the next time it is needed.
-    throw err;
-  });
+  kept.__nuskhaBoericke ??= readBoericke().then(
+    (book) => (kept.__nuskhaBoerickeReady = book),
+    (err) => {
+      kept.__nuskhaBoericke = undefined; // Read it again the next time it is needed.
+      throw err;
+    }
+  );
   return kept.__nuskhaBoericke;
 }
 
 export function getKent(): Promise<KentBook> {
-  kept.__nuskhaKent ??= readKent().catch((err) => {
-    kept.__nuskhaKent = undefined;
-    throw err;
-  });
+  kept.__nuskhaKent ??= readKent().then(
+    (book) => (kept.__nuskhaKentReady = book),
+    (err) => {
+      kept.__nuskhaKent = undefined;
+      throw err;
+    }
+  );
   return kept.__nuskhaKent;
 }
 
-/** Starts reading both books, one after the other, so opening them is quick. */
+/** Boericke if all of it is in memory. If not, makes sure it is on its way. */
+export function getBoerickeIfReady(): Map<string, MedicineSection[]> | undefined {
+  if (!kept.__nuskhaBoerickeReady) prepareBooks();
+  return kept.__nuskhaBoerickeReady;
+}
+
+/** Kent if all of it is in memory. If not, makes sure it is on its way. */
+export function getKentIfReady(): KentBook | undefined {
+  if (!kept.__nuskhaKentReady) prepareBooks();
+  return kept.__nuskhaKentReady;
+}
+
+/** Starts reading both books, one after the other, so searching them is quick. */
 export function prepareBooks(): void {
-  // A failure is not reported here: the page that needs a book reads it again.
+  // A failure is not reported here: whatever needs a book next reads it again.
   getBoericke().then(getKent).catch(() => {});
 }

@@ -34,21 +34,21 @@ export const CourseDurationSelector: React.FC<CourseDurationSelectorProps> = ({
   const trackInset = `${50 / optionCount}%`;
 
   return (
-    <div className={`flex flex-col gap-3 pt-1 ${className}`}>
-      <label className="text-md font-bold text-content-primary">
+    <div role="group" aria-label="Course Duration" className={`flex flex-col gap-2 ${className}`}>
+      <span className="font-display text-base font-bold text-content-primary">
         Course Duration
-      </label>
+      </span>
 
       {/* Stepper Container with connecting line and nodes */}
-      <div className="relative py-2 px-1">
+      <div className="relative py-1">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-7 h-0.5 -translate-y-1/2 rounded-full bg-border-subtle overflow-hidden"
+          className="pointer-events-none absolute top-6 h-0.5 -translate-y-1/2 rounded-full bg-border-subtle overflow-hidden"
           style={{ left: trackInset, right: trackInset }}
         >
           <div
-            className="h-full bg-brand-primary transition-all duration-300 ease-out"
-            style={{ width: `${progressPercent}%` }}
+            className="h-full bg-brand-primary w-full origin-left transition-transform duration-(--motion-component) motion-reduce:transition-none"
+            style={{ transform: `scaleX(${progressPercent / 100})` }}
           />
         </div>
 
@@ -66,22 +66,16 @@ export const CourseDurationSelector: React.FC<CourseDurationSelectorProps> = ({
                 onClick={() => onChangeDuration(option.days)}
                 aria-pressed={isSelected}
                 data-opd-focusable
-                className="group flex flex-col items-center gap-2 cursor-pointer focus:outline-none select-none"
+                className="group flex flex-col items-center gap-2 px-1 cursor-pointer focus:outline-none select-none"
               >
                 <div
-                  className={`flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border transition-all duration-200 ${
+                  className={`flex h-10 w-10 items-center justify-center rounded-full border-2 press group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-focus-visible:ring-brand-primary ${
                     isSelected
-                      ? "bg-brand-primary border-brand-primary text-white shadow-sm ring-8 ring-brand-primary/15 scale-105"
-                      : "bg-white border-border-subtle text-content-secondary group-hover:border-brand-primary/50 group-hover:text-brand-primary group-hover:scale-105"
+                      ? "bg-brand-primary border-brand-primary text-white ring-4 ring-brand-primary/20"
+                      : "bg-white border-border-subtle text-content-secondary group-hover:border-brand-primary group-hover:text-brand-primary"
                   }`}
                 >
-                  <Calendar
-                    className={`w-4 h-4 transition-transform duration-200 ${
-                      isSelected
-                        ? "text-white scale-110"
-                        : "text-brand-primary/80 group-hover:scale-110"
-                    }`}
-                  />
+                  <Calendar className="w-4 h-4" />
                 </div>
 
                 <div className="flex flex-col items-center text-center">
@@ -97,8 +91,8 @@ export const CourseDurationSelector: React.FC<CourseDurationSelectorProps> = ({
 
                   {option.subLabel && (
                     <span
-                      className={`label-micro ${
-                        isSelected ? "text-brand-primary/80!" : ""
+                      className={`text-xs leading-tight ${
+                        isSelected ? "text-brand-primary" : "text-content-secondary"
                       }`}
                     >
                       {option.subLabel}
