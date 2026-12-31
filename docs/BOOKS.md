@@ -276,3 +276,5 @@ Run `npm run books:stats` to validate the parsed files and generate
 index and compares matching quantities with `backups/books-phase1/dataset-audit.json`
 when available. It never imports files into SQL. Unimported changes appear in
 this report before they appear in the installed library.
+
+See the [Medicines viva guide](MEDICINES-VIVA.md) for the architecture, regression checks and release checklist.
