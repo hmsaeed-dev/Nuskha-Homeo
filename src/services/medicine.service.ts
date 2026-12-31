@@ -1,3 +1,4 @@
+import { withClarkeIndex } from '@/utils/clarkeIndex';
 import { buildDirectory } from '@/utils/medicineDirectory';
 import { getPool, sql } from '@/db/pool';
 import { readPatiently } from '@/db/readPatiently';
@@ -70,7 +71,7 @@ export async function listMedicines(): Promise<Medicine[]> {
     }
     throw err;
   });
-  return buildDirectory(medicines.recordset, aliases.recordset);
+  return withClarkeIndex(buildDirectory(medicines.recordset, aliases.recordset));
 }
 
 export async function getMedicineProfile(code: string): Promise<MedicineProfile> {

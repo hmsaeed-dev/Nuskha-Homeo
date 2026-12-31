@@ -109,3 +109,34 @@ The directory adds search aliases from the Kent index and existing Boericke
 short forms only when no name, abbreviation, common name or stored alias uses
 the same normalized spelling. This leaves SQL identifiers and OPD untouched.
 Test against the Phase 2 parsed files with `npx tsx --test scripts/books/directory.test.ts`.
+
+## Phase 4 pilot - Clarke
+
+The Medicines tab includes five searchable bibliographic entries and printed-page
+citations on 44 existing records. The pilot uses the headings in
+[Clarke, Dictionary, vol. I (1900)](https://ccrhindia.ayush.gov.in/sites/default/files/2023-06/J.H%20Clarke.1.pdf#page=9)
+and checks labels against the opening list in the
+[1904 companion repertory](https://homeoexpress.com/media/2024/05/J.-H-Clarke-Dictionary-of-MM-Clinical_repertory.pdf#page=16).
+Printed pages differ from PDF positions. No book text, treatment information,
+SQL rows or OPD suggestions are added. Confirm rights for the chosen edition
+before distributing text. Volume II's extracted columns mix names and numbers.
+
+Run `npm run books:clarke` after parsing the Phase 2 books. The two local inputs
+in `reference-data/raw/clarke/` are JSON arrays transcribed from extracted
+index tables. Each tuple is [extraction line number, printed label, value].
+For dictionary-1900.json the value is a printed page string, sometimes blank
+for redirects. For repertory-1904.json it is an abbreviation. Keep multiple
+pairs on one line as separate tuples. These files are excluded from Git and
+the existing fetch command does not download them. The app and the standalone
+Clarke tests use only the committed citation data.
+
+The local clarke-comparison.json report includes input checksums, candidate codes
+and review rows. It compares against the 838 parsed Phase 2 codes before adding
+the pilot. The extraction has 486 dictionary rows and 1,070 repertory rows.
+83 complicated or redirected rows need review. Of 1,035 normalized labels,
+473 matched a preferred name and 143 matched a common name or alias, covering
+615 codes. Of 419 remaining labels, 133 occur in both indexes (including the
+five pilot entries), 286 only in one. These books share an author. Agreement
+does not establish distinct identities. This is a partial OCR inventory.
+
+Use `npx tsx --test scripts/books/clarke.test.ts` to test the directory.

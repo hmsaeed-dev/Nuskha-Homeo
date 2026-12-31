@@ -3,7 +3,8 @@ export interface Medicine {
   code: string;
   name: string;
   abbreviation: string;
-  source: 'boericke' | 'kent';
+  source: 'boericke' | 'kent' | 'clarke';
+  clarkePage?: number;
   symptomCount: number;
   commonName: string | null;
   aliases: string[];

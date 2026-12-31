@@ -26,7 +26,7 @@ export const MedicineStart: React.FC<MedicineStartProps> = ({ recent, prescribed
       </Group>
     )}
     <p className="text-sm text-content-secondary">
-      Search both books by name, abbreviation or alias, or search within Boericke’s text.
+      Search the library by name, abbreviation or alias, or search within Boericke’s text.
       Kent-only entries open their symptom references by chapter.
     </p>
   </div>
@@ -53,7 +53,7 @@ const Card: React.FC<{
       <span className="min-w-0">
         <span className="block text-sm font-semibold truncate">{medicine.name}</span>
         <span className="block text-xs text-content-secondary truncate">
-          {medicine.source === 'kent' ? 'Kent only' : medicine.commonName ?? medicine.abbreviation}
+          {medicine.source === 'clarke' ? 'Clarke index' : medicine.source === 'kent' ? 'Kent only' : medicine.commonName ?? medicine.abbreviation}
         </span>
       </span>
       {times !== undefined && (

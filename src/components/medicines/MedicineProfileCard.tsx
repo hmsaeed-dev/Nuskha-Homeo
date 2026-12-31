@@ -46,7 +46,7 @@ export const MedicineProfileCard: React.FC<MedicineProfileCardProps> = ({
 }) => {
   const kentOnly = medicine.source === 'kent';
   const { data, error, isLoading, retry } = useReference<MedicineProfile>(
-    kentOnly ? null : `/api/medicines/${encodeURIComponent(medicine.code)}`
+    medicine.source !== 'boericke' ? null : `/api/medicines/${encodeURIComponent(medicine.code)}`
   );
   // Read before, it is simply there: stepping through medicines stays instant.
   const [hasWaited] = useState(isLoading);
@@ -89,9 +89,10 @@ export const MedicineProfileCard: React.FC<MedicineProfileCardProps> = ({
             {medicine.commonName && <p className="text-sm font-semibold">{medicine.commonName}</p>}
             <p className="text-xs text-white/80 empty:hidden">
               {[
-                kentOnly && 'Kent’s Repertory only',
+                medicine.source === 'clarke' && 'Clarke index only',
+                kentOnly && 'Kent’s Repertory',
                 pendingIdentity(medicine) && 'Identity under review',
-                medicine.symptomCount + (medicine.symptomCount === 1 ? ' symptom reference' : ' symptom references'),
+                medicine.source !== 'clarke' && medicine.symptomCount + (medicine.symptomCount === 1 ? ' symptom reference' : ' symptom references'),
                 medicine.aliases.length > 0 && `Also called ${medicine.aliases.join(', ')}`,
                 timesPrescribed > 0 &&
                   `Prescribed ${timesPrescribed} ${timesPrescribed === 1 ? 'time' : 'times'} here`,
@@ -127,6 +128,17 @@ export const MedicineProfileCard: React.FC<MedicineProfileCardProps> = ({
           key={String(isLoading)}
           className={`min-w-0 ${hasWaited && !isLoading ? 'content-enter' : ''}`}
         >
+          {medicine.clarkePage && (
+            <section className="mb-5 rounded-lg bg-brand-surface p-4 text-sm">
+              <h2 className="font-semibold">J. H. Clarke, volume I, p. {medicine.clarkePage}</h2>
+              <p className="mt-1 italic">A Dictionary of Practical Materia Medica (1900)</p>
+              {medicine.source === 'clarke' && (
+                <p className="mt-2 text-content-secondary">
+                  Index entry only. The description and symptom references are unavailable here.
+                </p>
+              )}
+            </section>
+          )}
           {isLoading && <ReferenceLoading rows={9} />}
           {error && <ReferenceError message={error} onRetry={retry} />}
           {data && all.length === 0 && (
