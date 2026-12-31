@@ -167,7 +167,7 @@ export const MedicineBrowser: React.FC<MedicineBrowserProps> = ({
           {names.length > 0 && (
             <>
               <ListTitle>
-                {search.hasMoreNames ? `First ${names.length} names` : 'By name'}
+                {names[0].suggested ? 'Spelling suggestions' : search.hasMoreNames ? `First ${names.length} names` : 'By name'}
               </ListTitle>
               <ul>
                 {names.map(({ medicine, matched }) =>
@@ -233,6 +233,11 @@ export const MedicineBrowser: React.FC<MedicineBrowserProps> = ({
           terms={isFoundByText ? terms : []}
           startAt={startAt}
         />
+      ) : names[0]?.suggested ? (
+        <div role="status" className="rounded-2xl bg-white p-5 text-sm text-content-secondary">
+          Choose a spelling suggestion to open its reference page.
+          Press Enter to open <strong>{names[0].medicine.name}</strong>.
+        </div>
       ) : (
         <MedicineStart recent={recent} prescribed={prescribed} onSelect={onSelect} />
       )}

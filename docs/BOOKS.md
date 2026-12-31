@@ -175,3 +175,35 @@ The comparison script checks the committed shortlist against the local indexes.
 Review any future changes to src/utils/clarkeEntries.json explicitly.
 Run `npx tsx --test scripts/books/clarke.test.ts scripts/books/directory.test.ts scripts/books/validation.test.ts`
 with the parsed books present. The app only needs the committed metadata.
+
+## Phase 5 - Medicine name search
+
+The Medicines tab precomputes searchable names, abbreviations, aliases and common names
+when the directory changes. It folds case, accents, ae/oe ligatures and punctuation.
+It compares both joined letters and ordered word prefixes. OPD keeps its own matcher.
+
+| Match | Score |
+|---|---:|
+| Full name | 100 |
+| Abbreviation | 95 |
+| Alias or common name | 90 |
+| Joined prefix (alias prefix) | 80 (75) |
+| Consecutive word prefixes from the start | 70 |
+| Consecutive word prefixes further in | 60 |
+| One or two character edits | 55 or 45 |
+
+Only the best field per medicine counts. Equal scores use prescription frequency,
+then name and code. If no literal name matches, 5 to 64 normalized letters can
+trigger suggestions. The first letter must agree. Allow one edit, or two at
+10 letters or more. From eight letters, two edits are also allowed when collapsing
+repeated letters gives identical spellings. The algorithm keeps two rows of the
+Levenshtein matrix and stops when the row minimum exceeds the limit. Abbreviations
+are excluded as fuzzy targets. Suggestions require an explicit selection or Enter.
+
+Run `npx tsx scripts/books/benchmarkSearch.ts` with parsed books. This compares
+both matchers on the same local directory with zero prescription weights, limiting
+results to 60. Each timing is the median of 21 warm calls, excluding database,
+book text search and UI. On 1,031 local entries the original ten cases improved
+from 6 to 10 correct first results (including the expected no-match). All 20
+benchmark cases passed. Run `npx tsx --test scripts/books/*.test.ts` for regression
+tests. The audit command retains the old matcher for historical comparisons.

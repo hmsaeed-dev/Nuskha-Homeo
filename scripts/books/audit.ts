@@ -1,4 +1,4 @@
-﻿import { localCounts } from './localCounts';
+import { localCounts } from './localCounts';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import type { BoerickeEntry, KentRubric } from './parse';
@@ -142,7 +142,7 @@ async function main() {
     ...table('Parser review queue',reviewCounts),...table('Historical grades',grades),
     ...table('Rubrics by chapter',chapters),...table('Profiles containing each heading',sections),
     '## Name search baseline','',
-    'The Medicines tab uses searchRemedies with common names and aliases. This isolates that function with zero prescription weights and a 60-result limit. Median of 21 warm calls in milliseconds. Excludes UI, book text and SQL. A dash represents no result.','',
+    'The Phase 1 baseline uses searchRemedies with common names and aliases. This isolates that function with zero prescription weights and a 60-result limit. Median of 21 warm calls in milliseconds. Excludes UI, book text and SQL. A dash represents no result.','',
     '| Query | Target | Actual first | Median ms |','|---|---|---|---:|',
     ...search.map(x => '| '+x.query+' | '+(x.expected||'-')+' | '+(x.top||'-')+' | '+x.medianMs+' |'),'',
     '## Review order','',

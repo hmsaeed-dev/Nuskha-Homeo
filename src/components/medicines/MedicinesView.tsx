@@ -117,7 +117,10 @@ const MedicineReference: React.FC<{ medicines: Medicine[] }> = ({ medicines }) =
   );
 
   const search = useMedicineSearch(medicines, timesPrescribed, page.queries.medicines);
-  const bestMatch = search.names[0]?.medicine ?? search.texts[0]?.medicine;
+  // A spelling suggestion should be opened deliberately, never on a keystroke.
+  const bestMatch = search.names[0]?.suggested
+    ? undefined
+    : search.names[0]?.medicine ?? search.texts[0]?.medicine;
   const chosen = page.medicineCode === null ? undefined : byCode.get(page.medicineCode);
   const shown = chosen ?? bestMatch ?? null;
 
@@ -293,8 +296,9 @@ const MedicineReference: React.FC<{ medicines: Medicine[] }> = ({ medicines }) =
                 } else if (event.key === 'ArrowDown') {
                   event.preventDefault();
                   focusFirstRow();
-                } else if (event.key === 'Enter' && page.book === 'medicines' && query && shown) {
-                  openMedicine(shown.code, {}, false);
+                } else if (event.key === 'Enter' && page.book === 'medicines' && query) {
+                  const selected = shown ?? search.names[0]?.medicine;
+                  if (selected) openMedicine(selected.code, {}, false);
                 }
               }}
               className={`${fieldClass} h-12 pl-12 pr-12 rounded-2xl text-base font-medium`}

@@ -4,15 +4,14 @@ import { useMemo } from 'react';
 import { useReference } from '@/hooks/useReference';
 import { useSettled } from '@/hooks/useSettled';
 import { Medicine, MedicineTextMatch } from '@/types/medicines';
-import { searchRemedies } from '@/utils/remedySearch';
+import { createMedicineSearch, type NameMatch } from '@/utils/medicineSearch';
 
 const MAX_NAMES = 60;
 /** Fewer letters than this fit almost every page of the book. */
 const MIN_TEXT_LETTERS = 3;
 
 export interface MedicineSearch {
-  /** Found by name, in the same way as the prescription box. */
-  names: Array<{ medicine: Medicine; matched?: string }>;
+  names: NameMatch[];
   hasMoreNames: boolean;
   /** Found by what Boericke writes, leaving out those found by name. */
   texts: Array<MedicineTextMatch & { medicine: Medicine }>;
@@ -31,32 +30,26 @@ export function useMedicineSearch(
     isTextSearch ? `/api/medicines?q=${encodeURIComponent(settled)}` : null
   );
 
-  const names = useMemo(() => {
-    if (!typed) return [];
-    const byCode = new Map(medicines.map((medicine) => [medicine.code, medicine]));
-    const searchable = medicines.map((medicine) => ({
-      ...medicine,
-      aliases: medicine.commonName ? [...medicine.aliases, medicine.commonName] : medicine.aliases,
-      timesPrescribed: timesPrescribed.get(medicine.code) ?? 0,
-    }));
-    return searchRemedies(searchable, typed, MAX_NAMES).map(({ remedy, matchedAlias }) => ({
-      medicine: byCode.get(remedy.code)!,
-      matched: matchedAlias,
-    }));
-  }, [medicines, timesPrescribed, typed]);
+  const findNames = useMemo(
+    () => createMedicineSearch(medicines, timesPrescribed),
+    [medicines, timesPrescribed]
+  );
+  const results = useMemo(() => findNames(typed, MAX_NAMES + 1), [findNames, typed]);
+  const names = useMemo(() => results.slice(0, MAX_NAMES), [results]);
 
   const texts = useMemo(() => {
     const byCode = new Map(medicines.map((medicine) => [medicine.code, medicine]));
     const named = new Set(names.map(({ medicine }) => medicine.code));
+    if (!isTextSearch || settled !== typed) return [];
     return (found.data ?? []).flatMap((match) => {
       const medicine = byCode.get(match.code);
       return medicine && !named.has(match.code) ? [{ ...match, medicine }] : [];
     });
-  }, [medicines, names, found.data]);
+  }, [medicines, names, found.data, isTextSearch, settled, typed]);
 
   return {
     names,
-    hasMoreNames: names.length === MAX_NAMES,
+    hasMoreNames: results.length > MAX_NAMES,
     texts,
     isSearchingText: typed.length >= MIN_TEXT_LETTERS && (typed !== settled || found.isLoading),
   };

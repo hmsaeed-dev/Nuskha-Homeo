@@ -1,4 +1,6 @@
-﻿/** Candidate screening only. A similarity score must never assign a medicine ID. */
+import { boundedDistance } from '../../src/utils/boundedDistance';
+
+/** Candidate screening only. A similarity score must never assign a medicine ID. */
 export const normalizeLabel = (text: string) => text.trim().toLowerCase()
   .replaceAll('æ','ae').replaceAll('œ','oe').replace(/\s+/g,' ');
 
@@ -11,17 +13,7 @@ function shape(label: string) {
 
 function near(a: string,b: string) {
   const limit = a.length >= 12 && b.length >= 12 ? 2 : 1;
-  if (Math.abs(a.length-b.length)>limit || a.length<5 || b.length<5) return false;
-  let row = Array.from({length:b.length+1},(_,i) => i);
-  for (let i=1;i<=a.length;i++) {
-    const next = [i];
-    for (let j=1;j<=b.length;j++) {
-      next.push(Math.min(row[j]+1, next[j-1]+1, row[j-1]+Number(a[i-1]!==b[j-1])));
-    }
-    if (Math.min(...next)>limit) return false;
-    row = next;
-  }
-  return row[b.length]<=limit;
+  return a.length >= 5 && b.length >= 5 && boundedDistance(a,b,limit) <= limit;
 }
 
 export function makeScreen(labels: Map<string,Set<string>>) {
