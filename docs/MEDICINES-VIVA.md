@@ -64,7 +64,7 @@ node_modules/.bin/tsc.cmd --noEmit --incremental false
 node_modules/.bin/tsc.cmd -p desktop/tsconfig.json --noEmit
 ```
 
-All 22 tests passed. The sample checks 30 names, 30 abbreviations, 30 aliases, 30 synthetic typos and 20 synthetic negatives. Vocabulary tests check every label for 234 targets including English, Roman Urdu and Urdu, and verify each target can match a Kent path. These are deterministic regression checks. Real user accuracy needs independent examples.
+All 24 tests passed, including checks for SQL field limits and code reassignment. The sample checks 30 names, 30 abbreviations, 30 aliases, 30 synthetic typos and 20 synthetic negatives. Vocabulary tests check every label for 234 targets including English, Roman Urdu and Urdu, and verify each target can match a Kent path. These are deterministic regression checks. Real user accuracy needs independent examples.
 
 | Local warm check | Observed median, ms | Target, ms |
 | --- | ---: | ---: |
@@ -79,8 +79,23 @@ On a configured default local Windows SQL instance, run
 `node_modules/.bin/tsx.cmd scripts/books/checkCompatibility.ts`.
 This checks installed identities and orphan counts in aggregate. It stages the registry twice in a temporary table and rolls back a deletion. All 818 installed pairs matched, zero dangling prescription references were found and 838 staged rows remained. This exercises registry constraints only.
 
-## Release checks still open
+## Release checklist
 
-- In a disposable database, migrate from empty, import all books, create a synthetic linked prescription, repeat the import and compare IDs and counts. Force a mid-import failure on that copy and verify the prior data survives.
-- Run `npm.cmd run desktop:build` on the target machine. Turbopack failed to connect to its CSS worker here. An isolated Webpack build with precompiled CSS passed. Asset staging passed after adjusting the nested output location in that copy only.
-- Launch the packaged app offline. Repeat the demonstration, check keyboard navigation and Urdu rendering, reopen a profile after restart and record cold startup time. Desktop interaction remains unverified.
+**Status** ? candidate for isolated testing. Keep the installed clinic library unchanged until the open checks pass. Publishing the code alone does not install the parsed books.
+
+### Completed locally
+
+- [x] Compare the [baseline audit](DATASET-AUDIT.md) with the candidate coverage above.
+- [x] Run validation, tests, lint, TypeScript and the warm benchmarks. The local parsed books are required and excluded from Git.
+- [x] Check all 20 [pending identity pairs](KENT-REVIEW.md) against both saved indexes. Preserve separate IDs. Run `node_modules/.bin/tsx.cmd scripts/books/reviewIdentities.ts` to detect drift.
+- [x] Run the [temporary SQL rehearsal](BOOKS.md#phase-12-sql-rehearsal) twice. Each run committed two loads and recovered from a forced grade constraint failure. The synthetic prescription retained its original ID and name.
+
+### Open before installation
+
+- [ ] Confirm the target is a new disposable database. Record its name and the candidate commit. Check source permissions and outstanding identity decisions with the reviewer.
+- [ ] Run `npm.cmd run db:migrate` and `npm.cmd run db:books` on that database. Expect 838 registry codes, 6,397 sections, 65,592 rubrics, 447,738 graded links and 1,728 cross-references. Expect 1,031 directory entries including Clarke.
+- [ ] Create a synthetic prescription in the test app. Record its ID, medicine ID and name. Repeat the production import, restart the app to clear caches and compare every count and the prescription link.
+- [ ] Force a mid-import SQL failure on the disposable copy. Verify all previous rows and the prescription survive. A preflight validation failure alone does not exercise rollback.
+- [ ] Run `npm.cmd run desktop:build` on the target machine. The CSS worker connection failed under Turbopack here. An isolated Webpack build with precompiled CSS passed after adjusting the staging location in the test copy.
+- [ ] Launch the packaged app offline. Repeat the demonstration, check keyboard navigation and Urdu rendering, reopen a profile after restart and record cold startup time.
+- [ ] Verify a backup restores on an isolated instance. Record the restore location and test results before scheduling a clinic update. If any check fails, hold deployment and record the failed step.
