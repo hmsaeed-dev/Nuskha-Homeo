@@ -61,3 +61,4 @@ docs/*
 # book text from third-party sources (see docs/BOOKS.md)
 /reference-data/
 !docs/MEDICINES-VIVA.md
+!docs/KENT-REVIEW.md

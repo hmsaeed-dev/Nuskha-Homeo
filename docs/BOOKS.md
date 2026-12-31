@@ -288,3 +288,12 @@ loader also compares existing Kent codes with incoming names inside the
 transaction before replacing book tables. Even a spelling change requires
 review. Investigate the original entry before approving a separate correction
 migration. Never reuse a prescription-linked code for another medicine.
+
+## Phase 11 identity review
+
+The [Kent review table](KENT-REVIEW.md) records all 20 candidate pairs.
+All 59 shared rubrics occur in the Aur-m and Aur-m-n pair. Preserve both
+abbreviations and their individual grades. Before staging an installation,
+run the review snapshot check, books:validate and checkCompatibility.ts.
+See the [release checklist](MEDICINES-VIVA.md#release-checks-still-open)
+for the disposable database trial. The snapshot check never runs an import.
