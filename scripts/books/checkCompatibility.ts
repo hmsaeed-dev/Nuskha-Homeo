@@ -26,7 +26,9 @@ ROLLBACK TRANSACTION;
 SELECT (SELECT COUNT(*) FROM #registry) staged,
  (SELECT COUNT(*) FROM ref.remedies) installed,
  (SELECT COUNT(*) FROM ref.remedies r WHERE NOT EXISTS
-   (SELECT 1 FROM #registry t WHERE t.code=r.code AND t.name=r.name)) unmatched,
+   (SELECT 1 FROM #registry t WHERE t.code COLLATE Latin1_General_100_BIN2=r.code
+     AND t.name COLLATE Latin1_General_100_BIN2=r.name
+     AND DATALENGTH(t.name)=DATALENGTH(r.name) AND DATALENGTH(t.code)=DATALENGTH(r.code))) unmatched,
  (SELECT COUNT(*) FROM dbo.prescriptions p LEFT JOIN ref.remedies r ON r.id=p.remedy_id
    WHERE p.remedy_id IS NOT NULL AND r.id IS NULL) orphaned;
 `);

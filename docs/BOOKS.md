@@ -278,3 +278,13 @@ when available. It never imports files into SQL. Unimported changes appear in
 this report before they appear in the installed library.
 
 See the [Medicines viva guide](MEDICINES-VIVA.md) for the architecture, regression checks and release checklist.
+
+## Phase 10 import checks
+
+Run `npm run books:validate` before loading a candidate. It checks SQL field
+widths including the full chapter and ancestor path, page numbers and medicine
+counts. Shorten or correct oversized values at the source after review. The
+loader also compares existing Kent codes with incoming names inside the
+transaction before replacing book tables. Even a spelling change requires
+review. Investigate the original entry before approving a separate correction
+migration. Never reuse a prescription-linked code for another medicine.

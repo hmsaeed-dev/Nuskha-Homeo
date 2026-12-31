@@ -2,7 +2,7 @@
  * Loads reference-data/boericke.json and kent.json into the database. Replaces
  * whatever was loaded before, in one transaction. Clinic records are not touched.
  */
-import { requireValidBooks } from '../../scripts/books/validation';
+import { requireCompatibleNames, requireValidBooks, rubricPaths } from '../../scripts/books/validation';
 import fs from 'node:fs';
 import type { BoerickeEntry, KentRubric } from '../../scripts/books/parse';
 import { BOERICKE_JSON, KENT_JSON } from '../../scripts/books/paths';
@@ -98,6 +98,11 @@ async function loadBooks(): Promise<void> {
   const tx = new sql.Transaction(pool);
   await tx.begin();
   try {
+    const installed = await newRequest(tx).query<{ code: string; name: string }>(
+      'SELECT code, name FROM ref.remedies WITH (HOLDLOCK)'
+    );
+    requireCompatibleNames(kent.remedies, installed.recordset);
+
     await newRequest(tx).batch(`
       TRUNCATE TABLE ref.rubric_links;
       TRUNCATE TABLE ref.rubric_remedies;
@@ -152,12 +157,7 @@ async function loadBooks(): Promise<void> {
       )
     );
 
-    // A parent always comes before its children, so its path is ready.
-    const paths: string[] = [];
-    for (const rubric of kent.rubrics) {
-      const wider = rubric.parent === null ? rubric.chapter : paths[rubric.parent];
-      paths.push(`${wider} › ${rubric.text}`);
-    }
+    const paths = rubricPaths(kent.rubrics);
     await insertRows(
       tx,
       'ref.rubrics',
