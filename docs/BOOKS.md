@@ -140,3 +140,38 @@ five pilot entries), 286 only in one. These books share an author. Agreement
 does not establish distinct identities. This is a partial OCR inventory.
 
 Use `npx tsx --test scripts/books/clarke.test.ts` to test the directory.
+
+## Phase 4B - Clarke index expansion
+
+The pilot counts above are historical. The current directory includes 193
+Clarke index entries and 44 additional page citations on existing profiles.
+These are bibliographic references. Never use the combined directory count
+as a count of verified substances or complete profiles.
+
+Run `npm run books:clarke` with the previous two inputs and the local
+`reference-data/raw/clarke/dictionary-1925-labels.json`. This third file
+contains 567 [extraction line, label] tuples from the list of remedies in
+[Clarke, 1925 scan](https://ccrhindia.ayush.gov.in/sites/default/files/2023-06/J.H%20Clarke.2.pdf#page=8).
+The printed list covers names beyond the range in the title of the volume.
+OCR interleaves columns, so only whole labels are compared. No page numbers
+are assigned from that scan. Review the output in
+`reference-data/clarke-screening.json`. The source files and reports stay local.
+
+Screening examines all 419 unmatched labels. It flags word order, punctuation,
+ligatures, spelling variants, short names, partial names, explicit redirects
+and edit distances (one edit, or two when both names have 12+ letters).
+It never merges identities. Of the 419, 172 require registry review, 35
+require comparison with other candidates, and 19 lack a unique source pair.
+Of the 193 retained, 85 match the 1900 and 1904 indexes and 108 match the
+1925 and 1904 indexes. These are editions by the same author. Corroboration
+is limited to labels. Reuse of full book text remains unresolved.
+
+The screen caught two pilot entries. Clarke redirects Kino to Angophora,
+and the registry already has Kino. Aconitum Lycoctonum resembles Kent's
+Aconitum Lycotonum. Both are held for review. The other three pilot codes
+are preserved. New IDs use the name because multiple entries share a page.
+
+The comparison script checks the committed shortlist against the local indexes.
+Review any future changes to src/utils/clarkeEntries.json explicitly.
+Run `npx tsx --test scripts/books/clarke.test.ts scripts/books/directory.test.ts scripts/books/validation.test.ts`
+with the parsed books present. The app only needs the committed metadata.

@@ -104,7 +104,7 @@ export const MedicineBrowser: React.FC<MedicineBrowserProps> = ({
               <span className="block text-xs opacity-80">Kent only · {medicine.symptomCount} {medicine.symptomCount === 1 ? 'reference' : 'references'}</span>
             )}
             {medicine.source === 'clarke' && (
-              <span className="block text-xs opacity-80">Clarke index, p. {medicine.clarkePage}</span>
+              <span className="block text-xs opacity-80">Clarke index{medicine.clarkePage && ', p. ' + medicine.clarkePage}</span>
             )}
             {below}
           </span>

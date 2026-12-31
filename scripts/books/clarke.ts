@@ -1,3 +1,4 @@
+import { makeScreen, normalizeLabel as normal } from './clarkeScreen';
 ﻿import { withClarkeIndex } from '../../src/utils/clarkeIndex';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,8 +12,6 @@ const sources = {
   dictionary: 'https://ccrhindia.ayush.gov.in/sites/default/files/2023-06/J.H%20Clarke.1.pdf#page=9',
   repertory: 'https://homeoexpress.com/media/2024/05/J.-H-Clarke-Dictionary-of-MM-Clinical_repertory.pdf#page=16',
 };
-const normal = (text: string) => text.trim().toLowerCase()
-  .replaceAll('æ','ae').replaceAll('œ','oe').replace(/\s+/g,' ');
 const read = (file: string) => JSON.parse(fs.readFileSync(file,'utf8'));
 const profiles: BoerickeEntry[] = read(BOERICKE_JSON);
 const kent: KentBook = read(KENT_JSON);
@@ -72,16 +71,66 @@ const records = [...index].sort(([a],[b]) => a.localeCompare(b,'en')).map(([key,
     ? canonical ? 'canonical' : 'alias' : both ? 'twoIndexCandidate' : 'singleIndexCandidate';
   return {key,status,codes,hits};
 });
-// A matching label is only a lead. Only the hand-checked page list ships.
-const citations = withClarkeIndex(directory).filter(m => m.clarkePage);
-for (const entry of citations) {
-  const match = records.find(r => r.key === normal(entry.name));
-  if (!match?.hits.some(h => h.source === 'dictionary' && Number(h.value) === entry.clarkePage) ||
-      !match.hits.some(h => h.source === 'repertory' &&
-        (entry.source !== 'clarke' || h.value === entry.abbreviation))) {
-    throw Error('Recheck Clarke citation for '+entry.code);
+// The 1925 scan interleaves columns. Use only whole labels, never nearby numbers.
+const extraFile = path.join(RAW_DIR,'clarke','dictionary-1925-labels.json');
+const extraRows: [number,string][] = read(extraFile);
+const extra = new Map<string,number[]>();
+for (const [row,label] of extraRows) {
+  if (!Number.isInteger(row) || !label.trim()) throw Error('Invalid 1925 index row');
+  const key = normal(label);
+  extra.set(key,[...(extra.get(key) ?? []),row]);
+}
+const candidates = records.filter(r => !r.codes.length);
+const screen = makeScreen(identities);
+const peers = makeScreen(new Map(candidates.map(r => [r.key,new Set<string>()])));
+// Review both ends of explicit "see" references against registered names.
+const redirects = new Map<string,Set<string>>();
+for (const {label} of review) {
+  const match = /^(.+?) *\(see (.+)\)$/i.exec(label);
+  if (!match) continue;
+  for (const [from,to] of [[match[1],match[2]],[match[2],match[1]]]) {
+    const codes = identities.get(normal(from));
+    if (codes) redirects.set(normal(to),new Set([...(redirects.get(normal(to)) ?? []),...codes]));
   }
 }
+const queue = candidates.map(({key,hits}) => {
+  const rows1925 = extra.get(key) ?? [];
+  const flags = screen(key);
+  const related = redirects.get(key);
+  if (related) flags.push({reason:'index redirect',label:key,codes:[...related]});
+  const variants = peers(key);
+  const dictionary = hits.filter(h => h.source === 'dictionary');
+  const repertory = hits.filter(h => h.source === 'repertory');
+  const paired = repertory.length === 1 && dictionary.length + rows1925.length === 1;
+  const status = flags.length ? 'registry-review' : variants.length ? 'variant-review' :
+    !paired ? 'source-review' : 'paired';
+  return {key,hits,rows1925,flags,variants,status};
+});
+// Comparison never promotes names. Verify every shipped index entry against both sources.
+const citations = withClarkeIndex(directory).filter(m => m.clarkePage || m.source === 'clarke');
+for (const entry of citations) {
+  const key = normal(entry.name);
+  const match = records.find(r => r.key === key);
+  const source = entry.clarkePage
+    ? match?.hits.some(h => h.source === 'dictionary' && Number(h.value) === entry.clarkePage)
+    : extra.has(key);
+  const companion = match?.hits.some(h => h.source === 'repertory' &&
+    (entry.source !== 'clarke' || h.value === entry.abbreviation));
+  const screened = entry.source !== 'clarke' || queue.some(r => r.key === key && r.status === 'paired');
+  if (!source || !companion || !screened) throw Error('Recheck Clarke citation for '+entry.code);
+}
+const screening = {
+  scanned:queue.length,
+  matched1925:queue.filter(r => r.rows1925.length).length,
+  ...Object.fromEntries(['registry-review','variant-review','source-review','paired']
+    .map(status => [status,queue.filter(r => r.status===status).length]))
+};
+fs.writeFileSync(path.join(BOOKS_DIR,'clarke-screening.json'), JSON.stringify({
+  source:'https://ccrhindia.ayush.gov.in/sites/default/files/2023-06/J.H%20Clarke.2.pdf#page=8',
+  sha256:createHash('sha256').update(fs.readFileSync(extraFile)).digest('hex'),
+  screening,queue
+},null,2)+'\n');
+console.log(screening);
 const summary = {
   citedRecords:citations.length, indexOnly:citations.filter(m => m.source === 'clarke').length,
   registry:directory.length,labels:records.length,reviewRows:review.length,

@@ -1,3 +1,4 @@
+import { withClarkeIndex, clarkeIndex } from '../../src/utils/clarkeIndex';
 ﻿import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
@@ -27,10 +28,17 @@ test('directory preserves source IDs, names and aliases across both books', () =
   })),aliases);
   assert.equal(directory.length,profiles.length+kent.remedies.length);
   assert(directory.filter(m => m.source === 'kent').every(m => m.symptomCount > 0));
-  const candidates = directory.map(m => ({...m,aliases:m.commonName ? [...m.aliases,m.commonName] : m.aliases,timesPrescribed:0}));
+  const library = withClarkeIndex(directory);
+  assert.equal(library.length,directory.length+clarkeIndex.length);
+  const candidates = library.map(m => ({...m,aliases:m.commonName ? [...m.aliases,m.commonName] : m.aliases,timesPrescribed:0}));
   for (const [code,extras] of Object.entries(referenceAliases)) {
     for (const alias of extras) {
       assert(searchRemedies(candidates,alias,60).some(m => m.remedy.code === code),alias);
+    }
+  }
+  for (const item of library.filter(m => m.source === 'clarke')) {
+    for (const query of [item.name,item.abbreviation,...item.aliases]) {
+      assert(searchRemedies(candidates,query,60).some(m => m.remedy.code === item.code),query);
     }
   }
   const find = createMedicineFinder(directory.filter(m => m.source === 'boericke'));

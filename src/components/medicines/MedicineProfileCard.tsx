@@ -128,13 +128,14 @@ export const MedicineProfileCard: React.FC<MedicineProfileCardProps> = ({
           key={String(isLoading)}
           className={`min-w-0 ${hasWaited && !isLoading ? 'content-enter' : ''}`}
         >
-          {medicine.clarkePage && (
+          {(medicine.clarkePage || medicine.source === 'clarke') && (
             <section className="mb-5 rounded-lg bg-brand-surface p-4 text-sm">
-              <h2 className="font-semibold">J. H. Clarke, volume I, p. {medicine.clarkePage}</h2>
-              <p className="mt-1 italic">A Dictionary of Practical Materia Medica (1900)</p>
+              <h2 className="font-semibold">J. H. Clarke{medicine.clarkePage ? ', volume I, p. ' + medicine.clarkePage : ', 1925 edition index'}</h2>
+              <p className="mt-1 italic">A Dictionary of Practical Materia Medica {medicine.clarkePage && '(1900)'}</p>
               {medicine.source === 'clarke' && (
                 <p className="mt-2 text-content-secondary">
-                  Index entry only. The description and symptom references are unavailable here.
+                  Index entry only. The abbreviation is from the 1904 Clinical Repertory.
+                  No description or symptom references are linked here.
                 </p>
               )}
             </section>
