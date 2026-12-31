@@ -446,20 +446,12 @@ const SymptomMedicineRow: React.FC<{ medicine: SymptomMedicine }> = ({ medicine 
   const abbreviation = (
     <span className="shrink-0 font-mono text-xs opacity-80">{medicine.abbreviation}</span>
   );
-  if (!medicine.hasProfile) {
-    return (
-      <div className="px-3 py-2 flex items-center justify-between gap-3">
-        <span className="min-w-0 text-sm">
-          {medicine.name}
-          <span className="block text-xs text-content-secondary">No description</span>
-        </span>
-        {abbreviation}
-      </div>
-    );
-  }
   return (
     <MedicineLink code={medicine.code} className={referenceRowClass(false)}>
-      <span className="min-w-0 truncate text-sm font-semibold">{medicine.name}</span>
+      <span className="min-w-0 truncate text-sm font-semibold">
+        {medicine.name}
+        {!medicine.hasProfile && <span className="block text-xs font-normal opacity-80">Kent only</span>}
+      </span>
       {abbreviation}
     </MedicineLink>
   );

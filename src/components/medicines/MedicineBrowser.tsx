@@ -100,6 +100,9 @@ export const MedicineBrowser: React.FC<MedicineBrowserProps> = ({
         >
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold">{medicine.name}</span>
+            {medicine.source === 'kent' && (
+              <span className="block text-xs opacity-80">Kent only · {medicine.symptomCount} {medicine.symptomCount === 1 ? 'reference' : 'references'}</span>
+            )}
             {below}
           </span>
           <span className="shrink-0 self-start mt-0.5 font-mono text-xs opacity-80">
@@ -199,7 +202,7 @@ export const MedicineBrowser: React.FC<MedicineBrowserProps> = ({
           )}
           {typed && !isSearchingText && names.length === 0 && texts.length === 0 && (
             <ReferenceEmpty>
-              Nothing in Boericke matches “{typed}”. Try fewer letters or another spelling.
+              No medicine or description matches “{typed}”. Try fewer letters or another spelling.
             </ReferenceEmpty>
           )}
         </div>

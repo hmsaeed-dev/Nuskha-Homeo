@@ -2,15 +2,15 @@
 
 import React from 'react';
 import { useReference } from '@/hooks/useReference';
-import { StrongestSymptoms } from '@/types/medicines';
+import { MedicineSymptoms } from '@/types/medicines';
 import { moveThroughList } from '@/utils/listKeys';
 import { useMedicineReference } from './ReferenceContext';
 import { ReferenceError, ReferenceLoading, referenceRowClass } from './ReferenceMessage';
 
-/** The way from a medicine back to Kent: its grade 3 symptoms, by body part. */
-export const StrongestSymptomsSection: React.FC<{ code: string }> = ({ code }) => {
+/** The way from a medicine back to Kent: its symptom references, by body part. */
+export const MedicineSymptomsSection: React.FC<{ code: string; allGrades: boolean }> = ({ code, allGrades }) => {
   const { followToSymptom, kentChapter, onKentChapterChange } = useMedicineReference();
-  const { data, error, isLoading, retry } = useReference<StrongestSymptoms[]>(
+  const { data, error, isLoading, retry } = useReference<MedicineSymptoms[]>(
     `/api/medicines/${encodeURIComponent(code)}/symptoms`
   );
 
@@ -19,7 +19,7 @@ export const StrongestSymptomsSection: React.FC<{ code: string }> = ({ code }) =
   if (!data || data.length === 0) {
     return (
       <p className="mt-1.5 pl-[11px] text-sm text-content-secondary">
-        Kent gives this medicine his highest grade nowhere.
+        {allGrades ? 'No linked symptoms are loaded.' : 'No grade 3 references are linked to this entry.'}
       </p>
     );
   }
@@ -62,6 +62,7 @@ export const StrongestSymptomsSection: React.FC<{ code: string }> = ({ code }) =
                 onClick={() => followToSymptom(symptom)}
                 className={`${referenceRowClass(false)} text-sm`}
               >
+                {allGrades && <span className="mr-2 text-xs font-semibold">Grade {symptom.grade}</span>}
                 {symptom.path.slice(open.chapter.length + 3)}
               </button>
             </li>

@@ -110,7 +110,7 @@ const MedicineReference: React.FC<{ medicines: Medicine[] }> = ({ medicines }) =
     () => new Map(medicines.map((medicine) => [medicine.code, medicine])),
     [medicines]
   );
-  const findMedicine = useMemo(() => createMedicineFinder(medicines), [medicines]);
+  const findMedicine = useMemo(() => createMedicineFinder(medicines.filter(m => m.source === 'boericke')), [medicines]);
   const timesPrescribed = useMemo(
     () => new Map(remedies.map((remedy) => [remedy.code, remedy.timesPrescribed])),
     [remedies]

@@ -9,7 +9,8 @@ import { prefersReducedMotion } from '@/utils/reducedMotion';
 import { splitModalities, splitRelationship } from '@/utils/materiaMedica';
 import { BookText, MarkedText } from './BookText';
 import { ReferenceEmpty, ReferenceError, ReferenceLoading } from './ReferenceMessage';
-import { StrongestSymptomsSection } from './StrongestSymptomsSection';
+import { pendingIdentity } from '@/utils/medicineDirectory';
+import { MedicineSymptomsSection } from './MedicineSymptomsSection';
 
 /** Clears the header that stays at the top of the page. */
 const sectionClass = 'mt-6 scroll-mt-60';
@@ -43,8 +44,9 @@ export const MedicineProfileCard: React.FC<MedicineProfileCardProps> = ({
   terms,
   startAt,
 }) => {
+  const kentOnly = medicine.source === 'kent';
   const { data, error, isLoading, retry } = useReference<MedicineProfile>(
-    `/api/medicines/${encodeURIComponent(medicine.code)}`
+    kentOnly ? null : `/api/medicines/${encodeURIComponent(medicine.code)}`
   );
   // Read before, it is simply there: stepping through medicines stays instant.
   const [hasWaited] = useState(isLoading);
@@ -87,6 +89,9 @@ export const MedicineProfileCard: React.FC<MedicineProfileCardProps> = ({
             {medicine.commonName && <p className="text-sm font-semibold">{medicine.commonName}</p>}
             <p className="text-xs text-white/80 empty:hidden">
               {[
+                kentOnly && 'Kent’s Repertory only',
+                pendingIdentity(medicine) && 'Identity under review',
+                medicine.symptomCount + (medicine.symptomCount === 1 ? ' symptom reference' : ' symptom references'),
                 medicine.aliases.length > 0 && `Also called ${medicine.aliases.join(', ')}`,
                 timesPrescribed > 0 &&
                   `Prescribed ${timesPrescribed} ${timesPrescribed === 1 ? 'time' : 'times'} here`,
@@ -182,18 +187,18 @@ export const MedicineProfileCard: React.FC<MedicineProfileCardProps> = ({
             </section>
           ))}
 
-          {all.length > 0 && (
+          {(kentOnly || all.length > 0) && (
             <>
               <p className="mt-6 text-xs text-content-secondary">
-                William Boericke, Materia Medica
+                {kentOnly ? 'J. T. Kent, Repertory. No Boericke description is available for this entry.' : 'William Boericke, Materia Medica'}
               </p>
               <section
                 id="section-kent"
                 data-title="In Kent"
                 className={`${sectionClass} pt-6 border-t border-border-subtle/60`}
               >
-                <h2 className={headingClass}>Strongest symptoms in Kent</h2>
-                <StrongestSymptomsSection code={medicine.code} />
+                <h2 className={headingClass}>{kentOnly ? 'Symptoms in Kent · all grades' : 'Strongest symptoms in Kent'}</h2>
+                <MedicineSymptomsSection code={medicine.code} allGrades={kentOnly} />
               </section>
             </>
           )}

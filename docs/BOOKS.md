@@ -64,7 +64,8 @@ uses a database where `db:books` has been run.
 - symptoms that appear twice under one heading; both are kept
 - "See" notes with no certain target; these show as plain text, not as links
 
-Medicines that only Kent mentions show a name but no description, and OPD does not suggest them.
+Kent-only entries open repertory references without a Boericke description. OPD does not suggest them.
+
 
 ## Phase 2 validation
 
@@ -96,3 +97,15 @@ No text has been rewritten to hide those discrepancies.
 
 Review these source distinctions before deploying. Until a separate db:books
 import, the installed SQL library continues to serve its previous data.
+
+## Phase 3 directory
+
+The Medicines tab lists Boericke and any Kent entry with at least one indexed
+reference. Counts cover all grades. Boericke profiles retain the grade 3 list.
+Kent-only pages show all grades by chapter and mark Phase 2 candidates awaiting
+identity review. Book text still resolves abbreviations against Boericke alone.
+
+The directory adds search aliases from the Kent index and existing Boericke
+short forms only when no name, abbreviation, common name or stored alias uses
+the same normalized spelling. This leaves SQL identifiers and OPD untouched.
+Test against the Phase 2 parsed files with `npx tsx --test scripts/books/directory.test.ts`.

@@ -1,3 +1,4 @@
+import { buildDirectory } from '@/utils/medicineDirectory';
 import { getPool, sql } from '@/db/pool';
 import { readPatiently } from '@/db/readPatiently';
 import { ApiError } from '@/lib/api/response';
@@ -13,7 +14,7 @@ import {
   Medicine,
   MedicineProfile,
   MedicineTextMatch,
-  StrongestSymptoms,
+  MedicineSymptoms,
   Symptom,
   SymptomDetail,
   SymptomLink,
@@ -45,9 +46,14 @@ export async function listMedicines(): Promise<Medicine[]> {
     const pool = await getPool();
     return Promise.all([
       pool.request().query<Omit<Medicine, 'aliases'>>(`
-        SELECT r.code, r.name, r.abbreviation, r.common_name AS commonName
+        SELECT r.code, r.name, r.abbreviation, r.common_name AS commonName,
+               s.code AS source, COALESCE(counts.total, 0) AS symptomCount
         FROM ref.remedies r
-        INNER JOIN ref.sources s ON s.id = r.source_id AND s.code = N'boericke'
+        INNER JOIN ref.sources s ON s.id = r.source_id AND s.code IN (N'boericke', N'kent')
+        LEFT JOIN (
+          SELECT remedy_id, COUNT(*) AS total FROM ref.rubric_remedies GROUP BY remedy_id
+        ) counts ON counts.remedy_id = r.id
+        WHERE s.code = N'boericke' OR counts.total > 0
         ORDER BY r.name
       `),
       pool.request().query<{ code: string; alias: string }>(`
@@ -64,14 +70,7 @@ export async function listMedicines(): Promise<Medicine[]> {
     }
     throw err;
   });
-  const aliasesByCode = new Map<string, string[]>();
-  for (const { code, alias } of aliases.recordset) {
-    aliasesByCode.set(code, [...(aliasesByCode.get(code) ?? []), alias]);
-  }
-  return medicines.recordset.map((medicine) => ({
-    ...medicine,
-    aliases: aliasesByCode.get(medicine.code) ?? [],
-  }));
+  return buildDirectory(medicines.recordset, aliases.recordset);
 }
 
 export async function getMedicineProfile(code: string): Promise<MedicineProfile> {
@@ -129,33 +128,35 @@ export async function searchMedicineText(query: string): Promise<MedicineTextMat
     .map(({ code, section, excerpt }) => ({ code, section, excerpt }));
 }
 
-/** The symptoms where Kent gives this medicine his highest grade, by body part. */
-export async function getStrongestSymptoms(code: string): Promise<StrongestSymptoms[]> {
+/** Use all grades for Kent-only records, which have no Boericke text. */
+export async function getMedicineSymptoms(code: string): Promise<MedicineSymptoms[]> {
   const kent = getKentIfReady();
   const newRequest = async () => (await getPool()).request().input('code', sql.NVarChar(30), code);
-  const strongest = `
+  const references = `
     FROM ref.remedies x
-    INNER JOIN ref.rubric_remedies rr ON rr.remedy_id = x.id AND rr.grade = 3`;
-  const symptoms = await readPatiently(async (): Promise<SymptomLink[]> => {
+    INNER JOIN ref.sources sourceBook ON sourceBook.id = x.source_id
+    INNER JOIN ref.rubric_remedies rr ON rr.remedy_id = x.id
+      AND (rr.grade = 3 OR sourceBook.code = N'kent')`;
+  const symptoms = await readPatiently(async (): Promise<Array<SymptomLink & { grade: number }>> => {
     const request = await newRequest();
     if (kent) {
-      const { recordset } = await request.query<{ id: number }>(
-        `SELECT rr.rubric_id AS id ${strongest} WHERE x.code = @code ORDER BY rr.rubric_id`
+      const { recordset } = await request.query<{ id: number; grade: number }>(
+        `SELECT rr.rubric_id AS id, rr.grade ${references} WHERE x.code = @code ORDER BY rr.rubric_id`
       );
-      return recordset.map(({ id }) => kent.byId.get(id)!);
+      return recordset.map(({ id, grade }) => ({ ...kent.byId.get(id)!, grade }));
     }
-    const { recordset } = await request.query<Symptom>(`
-      SELECT ${SYMPTOM_COLUMNS} ${strongest}
+    const { recordset } = await request.query<Symptom & { grade: number }>(`
+      SELECT ${SYMPTOM_COLUMNS}, rr.grade ${references}
       INNER JOIN ref.rubrics r ON r.id = rr.rubric_id
       WHERE x.code = @code
       ORDER BY r.id
     `);
     return recordset;
   });
-  const byChapter = new Map<string, StrongestSymptoms>();
-  for (const { id, parentId, chapter, name, path, hasChildren } of symptoms) {
+  const byChapter = new Map<string, MedicineSymptoms>();
+  for (const { id, parentId, chapter, name, path, hasChildren, grade } of symptoms) {
     const group = byChapter.get(chapter) ?? { chapter, symptoms: [] };
-    group.symptoms.push({ id, parentId, chapter, name, path, hasChildren });
+    group.symptoms.push({ id, parentId, chapter, name, path, hasChildren, grade });
     byChapter.set(chapter, group);
   }
   return [...byChapter.values()];

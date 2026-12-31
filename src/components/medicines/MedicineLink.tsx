@@ -81,10 +81,10 @@ const MedicinePreview: React.FC<{ id: string; code: string; anchor: DOMRect }> =
   anchor,
 }) => {
   const { byCode } = useMedicineReference();
-  const { data, isLoading } = useReference<MedicineProfile>(
-    `/api/medicines/${encodeURIComponent(code)}`
-  );
   const medicine = byCode.get(code);
+  const { data, isLoading } = useReference<MedicineProfile>(
+    medicine?.source === 'kent' ? null : `/api/medicines/${encodeURIComponent(code)}`
+  );
   if (!medicine) return null;
 
   const introduction = data?.sections.find((section) => section.title === 'Introduction');
@@ -107,6 +107,7 @@ const MedicinePreview: React.FC<{ id: string; code: string; anchor: DOMRect }> =
       className="fixed z-50 pointer-events-none rounded-xl bg-white border border-border-subtle shadow-lg p-3.5 text-left text-sm text-content-primary menu-enter"
     >
       <p className="font-bold">{medicine.name}</p>
+      {medicine.source === 'kent' && <p>Kent’s Repertory · {medicine.symptomCount} {medicine.symptomCount === 1 ? 'reference' : 'references'}</p>}
       {medicine.commonName && (
         <p className="text-xs text-content-secondary line-clamp-1">{medicine.commonName}</p>
       )}

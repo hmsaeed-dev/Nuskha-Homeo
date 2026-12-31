@@ -3,6 +3,8 @@ export interface Medicine {
   code: string;
   name: string;
   abbreviation: string;
+  source: 'boericke' | 'kent';
+  symptomCount: number;
   commonName: string | null;
   aliases: string[];
 }
@@ -69,8 +71,8 @@ export interface SymptomDetail {
   medicines: SymptomMedicine[];
 }
 
-/** A body part and the symptoms in it where Kent grades a medicine 3. */
-export interface StrongestSymptoms {
+/** Kent references by chapter. Repertory-only entries include every grade. */
+export interface MedicineSymptoms {
   chapter: string;
-  symptoms: SymptomLink[];
+  symptoms: Array<SymptomLink & { grade: number }>;
 }
