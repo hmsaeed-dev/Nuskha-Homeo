@@ -54,6 +54,7 @@ docs/
 docs/*
 !docs/ARCHITECTURE.md
 !docs/BOOKS.md
+!docs/DATASET-AUDIT.md
 !docs/folder-map.mmd
 !docs/runtime-flow.mmd
 
