@@ -297,3 +297,34 @@ abbreviations and their individual grades. Before staging an installation,
 run the review snapshot check, books:validate and checkCompatibility.ts.
 See the [release checklist](MEDICINES-VIVA.md#release-checks-still-open)
 for the disposable database trial. The snapshot check never runs an import.
+
+## Phase 12 SQL rehearsal
+
+From the app root on Windows, with the local default SQL Server configured,
+the reference schema installed and parsed books available, run
+
+```powershell
+node_modules/.bin/tsx.cmd scripts/books/trial.ts
+node_modules/.bin/tsx.cmd scripts/books/checkCompatibility.ts
+```
+
+The first command validates the books and sends a JSON parameter over local
+shared memory. SQL reads installed reference column definitions with TOP (0).
+All writes use session-local temporary tables, released on disconnect. The test
+uses tempdb space for both the loaded books and a snapshot. No patient rows
+are copied. The second command separately checks installed identities and
+orphan counts in aggregate.
+
+Two committed loads produced 838 registry rows, 6,397 sections, 65,592 rubrics,
+447,738 graded associations and 1,728 cross-references. The test checks parent
+and link targets, per-rubric counts and Unicode path separators. After clearing
+temporary book rows and changing a name, a grade of 4 forces a CHECK constraint
+failure. The test rolls back, compares the result against the first load using
+EXCEPT in both directions and checks the synthetic Arnica prescription's ID
+and name. Both rehearsal runs passed.
+
+This tests a SQL simulation using temporary tables and explicit relationship
+checks. It does not run migrations, the production loader's driver and batching,
+or actual prescription foreign keys. The configured login lacked database
+creation privileges and integrated authentication failed. The disposable
+database trial in the viva guide remains open before release.
