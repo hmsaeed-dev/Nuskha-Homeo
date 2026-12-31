@@ -1,6 +1,9 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { GradeSelect } from './GradeSelect';
+import { filterReferences, type GradeFilter } from '@/utils/profileSections';
+import { fieldClass } from '@/components/ui/Button';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useReference } from '@/hooks/useReference';
 import { useSettled } from '@/hooks/useSettled';
@@ -344,6 +347,9 @@ const SymptomMedicines: React.FC<{
   onPlaceChange: (place: SymptomPlace) => void;
 }> = ({ detail, isSearching, onPlaceChange }) => {
   const { followToSymptom } = useMedicineReference();
+  const [gradeFilter, setGradeFilter] = useState<GradeFilter>('all');
+  const [nameFilter, setNameFilter] = useState('');
+  const visible = filterReferences(detail.medicines, gradeFilter, nameFilter);
   // Leaving search results is a step the doctor may want to take back.
   const openSymptom = (target: Symptom) =>
     isSearching ? followToSymptom(target) : onPlaceChange(symptomPlace(target));
@@ -404,6 +410,21 @@ const SymptomMedicines: React.FC<{
               ))}
         </p>
       )}
+      {detail.medicines.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-1">
+          <input type="search" aria-label="Filter linked medicines" value={nameFilter}
+            onChange={event => setNameFilter(event.target.value)} placeholder="Name or abbreviation"
+            className={fieldClass + ' min-w-0 flex-[1_1_9rem] rounded-lg px-2 py-2 text-sm'} />
+          <GradeSelect value={gradeFilter} onChange={setGradeFilter} />
+          {(gradeFilter !== 'all' || nameFilter) && (
+            <div className="flex w-full justify-between text-xs">
+              <span role="status">{visible.length} of {detail.medicines.length} medicines</span>
+              <button type="button" className="font-semibold text-brand-primary"
+                onClick={() => { setGradeFilter('all'); setNameFilter(''); }}>Reset filters</button>
+            </div>
+          )}
+        </div>
+      )}
       {detail.medicines.length === 0 ? (
         <ReferenceEmpty>
           {symptom.hasChildren
@@ -417,8 +438,9 @@ const SymptomMedicines: React.FC<{
           onKeyDown={moveThroughList}
           className="scroll-fade-b max-h-96 lg:max-h-[calc(100vh-21rem)] overflow-y-auto"
         >
+          {!visible.length && <ReferenceEmpty>No medicines match these filters.</ReferenceEmpty>}
           {GRADES.map(({ grade, label, badge }) => {
-            const medicines = detail.medicines.filter((medicine) => medicine.grade === grade);
+            const medicines = visible.filter((medicine) => medicine.grade === grade);
             if (medicines.length === 0) return null;
             return (
               <section key={grade} className="mb-3">

@@ -4,7 +4,11 @@ import { createContext, useContext } from 'react';
 import { Medicine, SymptomLink } from '@/types/medicines';
 import { MedicineFinder } from '@/utils/materiaMedica';
 
+import type { ProfileView } from '@/utils/profileSections';
+
 interface ReferenceValue {
+  profile: ProfileView;
+  changeProfile: (patch: Partial<ProfileView>) => void;
   byCode: ReadonlyMap<string, Medicine>;
   /** Recognises the short forms the books use for a medicine. */
   findMedicine: MedicineFinder;

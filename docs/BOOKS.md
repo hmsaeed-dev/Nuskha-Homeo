@@ -237,3 +237,22 @@ alternative spellings. A normalized phrase can map to only one target.
 Run `npx tsx --test scripts/books/symptomSearch.test.ts` with local Kent data.
 The tests check every translation, target coverage, and identical result IDs
 for nine example groups using the same parent filtering as symptom search.
+
+## Phase 7 - Profile and symptom navigation
+
+Open a medicine and select an available source. All sources is the default.
+Clarke entries provide bibliographic information only. In Boericke, use the
+profile search to filter sections by heading or text in English, Roman Urdu
+or Urdu. Clear or Escape restores the sections. The section picker and wide
+screen contents list include the introduction and split modalities when present.
+Display labels are mapped in src/utils/profileSections.ts. The original headings
+remain visible when renamed, and section IDs use original positions.
+
+Kent references open at grade 3 for Boericke profiles and all grades for Kent
+entries. The grade picker can request 1, 2, 3 or all. These are historical
+repertory grades. The API accepts an optional grade parameter. Omitting it
+preserves the previous source-specific behavior. Selecting a grade resets the
+open chapter. In Symptoms, open a rubric to filter its linked medicines by
+name, abbreviation and grade. Reset filters restores the list for that rubric.
+
+Run `npx tsx --test scripts/books/profile.test.ts` with the local books.

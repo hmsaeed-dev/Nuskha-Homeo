@@ -9,9 +9,10 @@ import { ReferenceError, ReferenceLoading, referenceRowClass } from './Reference
 
 /** The way from a medicine back to Kent: its symptom references, by body part. */
 export const MedicineSymptomsSection: React.FC<{ code: string; allGrades: boolean }> = ({ code, allGrades }) => {
-  const { followToSymptom, kentChapter, onKentChapterChange } = useMedicineReference();
+  const { followToSymptom, kentChapter, onKentChapterChange, profile } = useMedicineReference();
+  const grade = profile.grade ?? (allGrades ? 'all' : '3');
   const { data, error, isLoading, retry } = useReference<MedicineSymptoms[]>(
-    `/api/medicines/${encodeURIComponent(code)}/symptoms`
+    `/api/medicines/${encodeURIComponent(code)}/symptoms?grade=${grade}`
   );
 
   if (isLoading) return <ReferenceLoading rows={2} />;
@@ -19,7 +20,7 @@ export const MedicineSymptomsSection: React.FC<{ code: string; allGrades: boolea
   if (!data || data.length === 0) {
     return (
       <p className="mt-1.5 pl-[11px] text-sm text-content-secondary">
-        {allGrades ? 'No linked symptoms are loaded.' : 'No grade 3 references are linked to this entry.'}
+        {grade === 'all' ? 'No linked symptoms are loaded.' : `No grade ${grade} references. Try all grades.`}
       </p>
     );
   }
@@ -62,7 +63,7 @@ export const MedicineSymptomsSection: React.FC<{ code: string; allGrades: boolea
                 onClick={() => followToSymptom(symptom)}
                 className={`${referenceRowClass(false)} text-sm`}
               >
-                {allGrades && <span className="mr-2 text-xs font-semibold">Grade {symptom.grade}</span>}
+                {grade === 'all' && <span className="mr-2 text-xs font-semibold">Grade {symptom.grade}</span>}
                 {symptom.path.slice(open.chapter.length + 3)}
               </button>
             </li>

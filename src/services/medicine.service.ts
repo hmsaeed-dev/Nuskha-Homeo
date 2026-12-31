@@ -130,14 +130,17 @@ export async function searchMedicineText(query: string): Promise<MedicineTextMat
 }
 
 /** Use all grades for Kent-only records, which have no Boericke text. */
-export async function getMedicineSymptoms(code: string): Promise<MedicineSymptoms[]> {
+export async function getMedicineSymptoms(code: string, grade: number | null = null): Promise<MedicineSymptoms[]> {
   const kent = getKentIfReady();
-  const newRequest = async () => (await getPool()).request().input('code', sql.NVarChar(30), code);
+  const newRequest = async () => (await getPool()).request()
+    .input('code', sql.NVarChar(30), code)
+    .input('grade', sql.Int, grade);
   const references = `
     FROM ref.remedies x
     INNER JOIN ref.sources sourceBook ON sourceBook.id = x.source_id
     INNER JOIN ref.rubric_remedies rr ON rr.remedy_id = x.id
-      AND (rr.grade = 3 OR sourceBook.code = N'kent')`;
+      AND (@grade = 0 OR rr.grade = @grade
+        OR (@grade IS NULL AND (rr.grade = 3 OR sourceBook.code = N'kent')))`;
   const symptoms = await readPatiently(async (): Promise<Array<SymptomLink & { grade: number }>> => {
     const request = await newRequest();
     if (kent) {

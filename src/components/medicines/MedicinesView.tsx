@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowLeft, Search, X } from 'lucide-react';
+import { defaultView, type ProfileView } from '@/utils/profileSections';
 import { fieldClass } from '@/components/ui/Button';
 import { ActiveIndicator, INDICATOR_HOST, IndicatorGroup } from '@/components/motion';
 import { BrandedLoader } from '@/components/ui/BrandedLoader';
@@ -42,6 +43,7 @@ interface Page {
   startAt: string | null;
   /** The body part opened under the medicine's strongest symptoms. */
   kentChapter: string | null;
+  profile: ProfileView;
   scope: string | null;
   place: SymptomPlace;
 }
@@ -62,6 +64,7 @@ let lastState: MedicinesState = {
     medicineCode: null,
     startAt: null,
     kentChapter: null,
+    profile: defaultView,
     scope: null,
     place: chapterPlace('Mind'),
   },
@@ -142,6 +145,7 @@ const MedicineReference: React.FC<{ medicines: Medicine[] }> = ({ medicines }) =
         ...next,
         medicineCode: code,
         kentChapter: null,
+        profile: defaultView,
         letter: isFromRecent ? RECENT : (byCode.get(code)?.name[0] ?? prev.page.letter),
       },
       trail: isLink ? [...prev.trail, leaving] : [],
@@ -206,6 +210,8 @@ const MedicineReference: React.FC<{ medicines: Medicine[] }> = ({ medicines }) =
     change({
       queries,
       medicineCode,
+      profile: defaultView,
+      kentChapter: null,
       startAt: null,
       letter: (medicineCode && byCode.get(medicineCode)?.name[0]) || page.letter,
     });
@@ -214,7 +220,7 @@ const MedicineReference: React.FC<{ medicines: Medicine[] }> = ({ medicines }) =
     change({
       book,
       queries: { ...page.queries, [book]: page.queries[page.book] },
-      ...(book === 'medicines' ? { medicineCode: null, startAt: null } : { scope: null }),
+      ...(book === 'medicines' ? { medicineCode: null, startAt: null, profile: defaultView, kentChapter: null } : { scope: null }),
     });
     searchRef.current?.focus();
     toTop();
@@ -245,6 +251,12 @@ const MedicineReference: React.FC<{ medicines: Medicine[] }> = ({ medicines }) =
         findMedicine,
         followToMedicine,
         followToSymptom,
+        profile: page.profile,
+        changeProfile: patch => change({
+          profile: { ...page.profile, ...patch },
+          ...(patch.grade ? { kentChapter: null } : {}),
+          startAt: null,
+        }, { keepTrail: true }),
         kentChapter: page.kentChapter,
         onKentChapterChange: (kentChapter) => change({ kentChapter }, { keepTrail: true }),
       }}
