@@ -11,6 +11,7 @@ import {
   SymptomMedicine,
   SymptomSearch,
 } from '@/types/medicines';
+import { translateSymptoms } from '@/utils/translateSymptoms';
 import { toSearchTerms } from '@/utils/bookSearch';
 import { moveThroughList } from '@/utils/listKeys';
 import { MarkedText } from './BookText';
@@ -83,7 +84,9 @@ export const SymptomBrowser: React.FC<SymptomBrowserProps> = ({
 }) => {
   const typed = query.trim();
   const settled = useSettled(typed);
-  const isSearching = typed !== '' && settled !== '';
+  const isSearching = typed !== '';
+  const waiting = typed !== settled;
+  const translation = useMemo(() => translateSymptoms(settled), [settled]);
   const terms = useMemo(() => toSearchTerms(settled), [settled]);
 
   const chapters = useReference<string[]>('/api/symptoms');
@@ -95,7 +98,7 @@ export const SymptomBrowser: React.FC<SymptomBrowserProps> = ({
         : `/api/symptoms?chapter=${encodeURIComponent(place.chapter)}`
   );
   const search = useReference<SymptomSearch>(
-    isSearching
+    isSearching && !waiting
       ? `/api/symptoms?q=${encodeURIComponent(settled)}${scope ? `&in=${encodeURIComponent(scope)}` : ''}`
       : null
   );
@@ -228,17 +231,22 @@ export const SymptomBrowser: React.FC<SymptomBrowserProps> = ({
                 : 'Searching…'}
           </h2>
         )}
+        {isSearching && !waiting && translation.translated && (
+          <p role="status" className="px-1 text-sm text-content-secondary">
+            Searching for <strong>{translation.words.join(' ').replaceAll('_', ' ')}</strong>
+          </p>
+        )}
         {isSearching && search.data && search.data.addedWords.length > 0 && (
           <p className="px-1 text-xs text-content-secondary">
             Also looked for the words Kent uses: {search.data.addedWords.join(', ')}
           </p>
         )}
 
-        {current.isLoading && <ReferenceLoading />}
+        {(waiting || current.isLoading) && <ReferenceLoading />}
         {current.error && <ReferenceError message={current.error} onRetry={current.retry} />}
         {isSearching && symptoms?.length === 0 && (
           <ReferenceEmpty>
-            {scope && total > 0
+            {translation.problem ? translation.problem : scope && total > 0
               ? `Nothing in ${scope} matches “${settled}”.`
               : `No symptom matches “${settled}”. Try fewer or simpler words.`}
           </ReferenceEmpty>

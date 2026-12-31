@@ -1,3 +1,5 @@
+import { translateSymptoms } from './translateSymptoms';
+
 /**
  * Everyday words and American spellings, with the words Kent and Boericke use
  * for the same thing. The typed word is always searched as well.
@@ -45,8 +47,6 @@ const BOOK_WORDS: Record<string, readonly string[]> = {
   tonsillitis: ['tonsil'],
 };
 
-const MAX_WORDS = 6;
-
 /** The ways one typed word may start a word in the book. Any of them will do. */
 export type SearchTerm = readonly string[];
 
@@ -67,15 +67,11 @@ const withoutPlural = (word: string): string =>
 
 /** Splits what the doctor typed into terms, all of which must be found. */
 export function toSearchTerms(query: string): SearchTerm[] {
-  const words =
-    query
-      .toLowerCase()
-      // The books set a time apart, so "3am" is searched as one term, "3 am".
-      .replace(/\b(\d{1,2})\s*([ap])\.?\s?m\b\.?/g, '$1_$2m')
-      .match(/[a-z0-9_]+/g) ?? [];
-  return words.slice(0, MAX_WORDS).map((typed) => {
+  return translateSymptoms(query).words.map((typed) => {
     const word = withoutPlural(typed.replaceAll('_', ' '));
-    return [word, ...(BOOK_WORDS[word] ?? BOOK_WORDS[typed] ?? [])];
+    const alternatives = Object.hasOwn(BOOK_WORDS, word) ? BOOK_WORDS[word] :
+      Object.hasOwn(BOOK_WORDS, typed) ? BOOK_WORDS[typed] : [];
+    return [word, ...alternatives];
   });
 }
 

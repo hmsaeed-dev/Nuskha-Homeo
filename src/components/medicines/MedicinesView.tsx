@@ -26,7 +26,7 @@ const BOOKS: ReadonlyArray<{ id: Book; label: string; placeholder: string }> = [
     label: 'Medicines',
     placeholder: 'Search a medicine or words in its text, e.g. nat mur or burning soles',
   },
-  { id: 'symptoms', label: 'Symptoms', placeholder: 'Search a symptom, e.g. head pain night' },
+  { id: 'symptoms', label: 'Symptoms', placeholder: 'Search symptoms in English, Urdu or Roman Urdu, e.g. sar dard' },
 ];
 
 const RECENT_KEPT = 9;
@@ -283,6 +283,7 @@ const MedicineReference: React.FC<{ medicines: Medicine[] }> = ({ medicines }) =
               {...{ [SEARCH_BOX_ATTRIBUTE]: true }}
               type="text"
               role="searchbox"
+              dir="auto"
               autoComplete="off"
               spellCheck={false}
               aria-label={placeholder}
