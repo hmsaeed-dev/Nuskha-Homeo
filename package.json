@@ -20,6 +20,7 @@
     "db:backup": "tsx src/db/backup.ts",
     "books:fetch": "tsx scripts/books/fetch.ts",
     "books:parse": "tsx scripts/books/parse.ts",
+    "books:validate": "tsx scripts/books/validate.ts",
     "books:audit": "tsx scripts/books/audit.ts",
     "db:books": "tsx src/db/loadBooks.ts",
     "desktop:tsc": "tsc -p desktop/tsconfig.json",

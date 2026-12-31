@@ -2,6 +2,7 @@
  * Loads reference-data/boericke.json and kent.json into the database. Replaces
  * whatever was loaded before, in one transaction. Clinic records are not touched.
  */
+import { requireValidBooks } from '../../scripts/books/validation';
 import fs from 'node:fs';
 import type { BoerickeEntry, KentRubric } from '../../scripts/books/parse';
 import { BOERICKE_JSON, KENT_JSON } from '../../scripts/books/paths';
@@ -92,6 +93,7 @@ async function loadBooks(): Promise<void> {
   const boericke = readBook<BoerickeEntry[]>(BOERICKE_JSON);
   const kent = readBook<KentBook>(KENT_JSON);
 
+  requireValidBooks(boericke, kent);
   const pool = await getPool();
   const tx = new sql.Transaction(pool);
   await tx.begin();

@@ -2,6 +2,7 @@
  * Turns the saved pages into boericke.json and kent.json. Anything that cannot
  * be identified with certainty is left out and listed in review.json.
  */
+import { requireValidBooks } from './validation';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BOERICKE_JSON, KENT_JSON, RAW_DIR, REVIEW_JSON } from './paths';
@@ -222,18 +223,20 @@ function matchKentRemedies(names: Map<string, string>) {
     const sameCode = byCode.get(short);
     const spellings = [...byName].filter(([, remedy]) => remedy.code === short).map(([text]) => text);
     if (sameCode && spellings.some((text) => stem(text.split(' ')[0]) === stem(words[0]))) {
-      codes.set(short, short);
       const ending = (text: string) => stem(text.split(/\s+/)[1] ?? '').slice(0, 4);
       if (words[1] && !spellings.some((text) => ending(text) === ending(name))) {
-        loose.push(`${short}: "${name}" read as "${sameCode.name}"`);
+        loose.push(`${short}: "${name}" kept separate from "${sameCode.name}"`);
+      } else {
+        codes.set(short, short);
+        continue;
       }
-      continue;
     }
     const exact = byName.get(name.toLowerCase());
     if (exact) {
       codes.set(short, exact.code);
       continue;
     }
+    // Similar stems alone cannot establish that two source entries are identical.
     const close = words[1]
       ? known.filter((remedy) => {
           const other = remedy.name.split(/\s+/);
@@ -241,10 +244,9 @@ function matchKentRemedies(names: Map<string, string>) {
         })
       : [];
     if (close.length === 1) {
-      codes.set(short, close[0].code);
-      continue;
+      loose.push(`${short}: "${name}" kept separate from "${close[0].name}"`);
     }
-    if (sameCode) uncertain.push(`${short}: "${name}" is not "${sameCode.name}"`);
+    if (sameCode && !loose.some(item => item.startsWith(short + ":"))) uncertain.push(`${short}: "${name}" is not "${sameCode.name}"`);
     const code = sameCode ? `kent-${short}` : short;
     codes.set(short, code);
     added.push({ code, abbreviation: titleCase(short).replace(/-./g, (part) => part.toLowerCase()), name: titleCase(name) });
@@ -373,6 +375,13 @@ function linkSeeAlso(rubrics: KentRubric[]): { linked: number; unlinked: string[
     const { chapter } = rubrics[index];
     topByChapter.set(chapter, [...(topByChapter.get(chapter) ?? []), index]);
   }
+  const explicit = new Map<string,number[]>();
+  for (const [chapter, indices] of topByChapter) {
+    for (const i of indices) {
+      const key = comparable(chapter) + ' ' + names[i];
+      explicit.set(key, [...(explicit.get(key) ?? []), i]);
+    }
+  }
   const chapterNames = new Map([...topByChapter.keys()].map((name) => [comparable(name), name]));
   const mainWord = (name: string) => name.split(',')[0].trim();
   const pick = (candidates: number[], term: string, self: number): number | undefined => {
@@ -415,6 +424,14 @@ function linkSeeAlso(rubrics: KentRubric[]): { linked: number; unlinked: string[
             .filter(Boolean)
             .map((term) => find(index, term));
     rubric.seeAlsoRubrics = [...new Set(targets.filter((target) => target !== undefined))];
+    // Only recover an explicit chapter + exact heading, or a reviewed spelling variant.
+    if (!rubric.seeAlsoRubrics.length) {
+      const key = whole.replace(/, */g, ' ');
+      const target = rubric.chapter === 'Mind' && key === 'tranquillity'
+        ? 'mind tranquility' : key;
+      const matches = explicit.get(target);
+      if (matches?.length === 1 && matches[0] !== index) rubric.seeAlsoRubrics = matches;
+    }
     if (rubric.seeAlsoRubrics.length > 0) linked++;
     else unlinked.push(`p. ${rubric.page}: "${rubric.seeAlso}" from "${pathWithin(rubrics, index)}"`);
   });
@@ -664,6 +681,7 @@ for (const [code] of byCode) {
 }
 const { kent, review, headings, detailsMoved, seeAlsoLinked } = parseKent();
 
+requireValidBooks(boericke, kent);
 fs.writeFileSync(BOERICKE_JSON, JSON.stringify(boericke));
 fs.writeFileSync(KENT_JSON, JSON.stringify(kent));
 fs.writeFileSync(REVIEW_JSON, JSON.stringify({ boerickePagesMissing: missing, ...review }, null, 2));

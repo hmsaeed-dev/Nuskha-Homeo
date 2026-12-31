@@ -58,10 +58,41 @@ uses a database where `db:books` has been run.
 `reference-data/review.json` lists what the parser was unsure about:
 
 - abbreviations in Kent that match no known medicine; these are left out, never guessed
-- abbreviations matched to a close variant of a name, such as *Mercurius Vivus* and *Solubilis*
+- similar names retained separately pending review, such as *Mercurius Vivus* and *Solubilis*
 - headings restored from the top of a page because the source page lacked them
 - page headings that differ from the symptom the parser had reached
 - symptoms that appear twice under one heading; both are kept
 - "See" notes with no certain target; these show as plain text, not as links
 
 Medicines that only Kent mentions show a name but no description, and OPD does not suggest them.
+
+## Phase 2 validation
+
+Run `npm run books:parse`, then `npm run books:validate`. Run
+`npx tsx --test scripts/books/validation.test.ts` with the local parsed files present.
+Validation runs before the parser writes files and before the loader connects to SQL.
+The standalone command also records review warnings in `reference-data/validation.json`.
+Only structural errors block import. The audit in DATASET-AUDIT.md records the Phase 1 baseline.
+
+The local Phase 2 parse retained all 688 profiles and 65,592 rubric texts and paths.
+Nine exact cross-references were recovered, including the Mind spelling variant
+Tranquillity / Tranquility. The other 259 unresolved pointers remain plain text.
+
+The 15 previously flagged loose matches and five additional stem-only matches now
+have separate Kent records pending source review. The latter are ant-s, ars-s-r,
+aur-m, nat-a and sang-n. This affects 20,309 associations. It preserves 59 pairs
+previously collapsed within rubrics, for 447,738 total associations. The 838 codes
+are source records, not a verified count of distinct substances. Unlinked Boericke
+profiles rose from 191 to 209. Of the original 191, ambro, anis, gua, phase and
+stach appeared by code in the Kent index without parsed links. Index presence
+alone does not justify adding relationships. Review the remaining profiles for
+alternate spellings and coverage differences before adding links.
+
+The saved Kent index lists Gent-c and Gent-l, Ir-fl and Ir-foe, and Cocain-m.
+It cannot uniquely establish gent, ir-f or cocaine. The 38 occurrences remain
+excluded. Keep the 14 heading discrepancies and 30 repeated headings for review
+against printed pages. For example, pages 146 and 147 disagree on siting/sitting.
+No text has been rewritten to hide those discrepancies.
+
+Review these source distinctions before deploying. Until a separate db:books
+import, the installed SQL library continues to serve its previous data.
