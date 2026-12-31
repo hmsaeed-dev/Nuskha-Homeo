@@ -14,6 +14,7 @@ import { Medicine, SymptomLink } from '@/types/medicines';
 import { isDialogOpen } from '@/utils/dialog';
 import { focusFirstRow, SEARCH_BOX_ATTRIBUTE } from '@/utils/listKeys';
 import { createMedicineFinder } from '@/utils/materiaMedica';
+import { LibraryStatisticsButton } from './LibraryStatistics';
 import { MedicineBrowser, RECENT } from './MedicineBrowser';
 import { ReferenceProvider } from './ReferenceContext';
 import { ReferenceError } from './ReferenceMessage';
@@ -331,6 +332,7 @@ const MedicineReference: React.FC<{ medicines: Medicine[] }> = ({ medicines }) =
               </button>
             )}
           </div>
+          <LibraryStatisticsButton medicines={medicines} />
         </div>
 
         {trail.length > 0 && (

@@ -256,3 +256,23 @@ open chapter. In Symptoms, open a rubric to filter its linked medicines by
 name, abbreviation and grade. Reset filters restores the list for that rubric.
 
 Run `npx tsx --test scripts/books/profile.test.ts` with the local books.
+
+## Phase 8 - Library statistics
+
+Open Library statistics beside the search box in Medicines or Symptoms. The
+dialog reuses the current directory and requests SQL aggregates on first open.
+It uses only the reference schema and the bundled Clarke index. Results are
+cached for this session like the rest of the library. Restart after importing books.
+
+Directory entries are split by primary source. A Clarke citation on an existing
+entry does not add a second record. A profile with text has at least one nonblank
+Boericke section, including an introduction. This measures presence, not accuracy.
+Rubrics are counted once per chapter. Grade totals count medicine-rubric links.
+Chapter bars are relative to the largest chapter. Source and grade bars use
+the directory total and total links respectively.
+
+Run `npm run books:stats` to validate the parsed files and generate
+`reference-data/dataset-statistics.json`. This offline report includes the bundled
+index and compares matching quantities with `backups/books-phase1/dataset-audit.json`
+when available. It never imports files into SQL. Unimported changes appear in
+this report before they appear in the installed library.
