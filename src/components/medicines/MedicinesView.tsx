@@ -28,7 +28,7 @@ const BOOKS: ReadonlyArray<{ id: Book; label: string; placeholder: string }> = [
     label: 'Medicines',
     placeholder: 'Search a medicine or words in its text, e.g. nat mur or burning soles',
   },
-  { id: 'symptoms', label: 'Symptoms', placeholder: 'Search symptoms in English, Urdu or Roman Urdu, e.g. sar dard' },
+  { id: 'symptoms', label: 'Symptoms', placeholder: 'Search symptoms, e.g. headache or night cough' },
 ];
 
 const RECENT_KEPT = 9;

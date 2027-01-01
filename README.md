@@ -6,8 +6,8 @@ app uses Electron, Next.js and local SQL Server. A browser can run the developme
 
 ## Medicines
 
-After [local book setup](docs/BOOKS.md), try **headache**, **sar dard** or **سر درد**
-in Symptoms. Selected phrases lead to English entries in Kent’s Repertory. Search medicine
+After [local book setup](docs/BOOKS.md), try **headache** or **night cough**
+in Symptoms to find headings in Kent's Repertory. Search medicine
 names, abbreviations and aliases, read Boericke profiles and follow Clarke index citations.
 The library works independently of patient records and never fills a prescription.
 

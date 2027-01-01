@@ -14,7 +14,7 @@ flowchart LR
   F --> I[Directory]
   J[Bundled Clarke index] --> I
   I --> K[Name and alias search]
-  L[Local language vocabulary] --> H
+  L[Symptom synonyms] --> H
 ```
 
 Parsing happens separately from app use. The app can search local data without contacting a book website. It still needs its local services and database. See [book preparation](BOOKS.md) for source requirements and the import procedure.
@@ -33,10 +33,10 @@ erDiagram
 
 1. **Why keep aliases?** Search Arn and Arnica Montana. Several spellings can point to one permanent code. SQL IDs keep prescriptions linked even if display text changes.
 2. **How are errors handled?** Try Beladona. Exact name, abbreviation and alias score 100, 95 and 90. Prefix matches follow. Only a failed literal search with 5–64 letters can trigger spelling suggestions. Bounded edit distance allows one change, or two for long names or certain doubled letters. A suggestion requires user selection.
-3. **Why use a dictionary?** Compare headache, sar dard and سر درد. Curated phrases map to English terms before matching word prefixes in chapter and symptom paths. This is predictable and easy to test. Unlisted translations can fail. Filter by chapter and inspect the parent path.
+3. **How does symptom search work?** Search for headache, filter by chapter and open the matching heading. Show how the parent headings give context. The search checks word prefixes along that path.
 4. **Why separate books?** Kent connects symptoms to remedies through graded links. Boericke provides sections to read. Clarke adds index references. A citation alone supplies no full profile.
 5. **Why cache?** Reusing normalized text saves repeated SQL reads and text processing. Each query still scans the cached collection. Memory use and initial load grow with the books. Measure those costs before adding more infrastructure.
-6. **Does a higher count mean better quality?** Open Statistics. A directory entry, a profile and a graded link have different units. Counts measure coverage. They cannot establish clinical effectiveness, translation accuracy or that two historical names represent distinct substances.
+6. **Does a higher count mean better quality?** Open Statistics. A directory entry, a profile and a graded link have different units. Counts measure coverage. They cannot establish clinical effectiveness, or that two historical names represent distinct substances.
 
 ## Snapshot and reproducible checks
 
@@ -64,7 +64,7 @@ node_modules/.bin/tsc.cmd --noEmit --incremental false
 node_modules/.bin/tsc.cmd -p desktop/tsconfig.json --noEmit
 ```
 
-All 24 tests passed, including checks for SQL field limits and code reassignment. The sample checks 30 names, 30 abbreviations, 30 aliases, 30 synthetic typos and 20 synthetic negatives. Vocabulary tests check every label for 234 targets including English, Roman Urdu and Urdu, and verify each target can match a Kent path. These are deterministic regression checks. Real user accuracy needs independent examples.
+Previous checks passed, including checks for SQL field limits and code reassignment. The sample checks 30 names, 30 abbreviations, 30 aliases, 30 synthetic typos and 20 synthetic negatives. Vocabulary tests check every label for 234 targets and verify each target can match a Kent path. These are deterministic regression checks. Real user accuracy needs independent examples.
 
 | Local warm check | Observed median, ms | Target, ms |
 | --- | ---: | ---: |
@@ -73,7 +73,7 @@ All 24 tests passed, including checks for SQL field limits and code reassignment
 | Boericke text, slowest of three | 6.407 | 500 |
 | Arnica cached profile | 0.002 | 200 |
 
-The name benchmark passed 20/20, including 10/10 original cases compared with 6/10 previously. Index construction took 2.57 ms. Names use 21 timed runs per query. The library benchmark supplies in-memory fixtures to service functions and uses seven runs for sar dard, cough, fever and the profile lookup. Timings exclude startup, SQL, network and rendering.
+The name benchmark passed 20/20, including 10/10 original cases compared with 6/10 previously. Index construction took 2.57 ms. Names use 21 timed runs per query. The library benchmark supplies in-memory fixtures to service functions and uses seven runs for three symptom queries and the profile lookup. Timings exclude startup, SQL, network and rendering.
 
 On a configured default local Windows SQL instance, run
 `node_modules/.bin/tsx.cmd scripts/books/checkCompatibility.ts`.
@@ -97,5 +97,5 @@ This checks installed identities and orphan counts in aggregate. It stages the r
 - [ ] Create a synthetic prescription in the test app. Record its ID, medicine ID and name. Repeat the production import, restart the app to clear caches and compare every count and the prescription link.
 - [ ] Force a mid-import SQL failure on the disposable copy. Verify all previous rows and the prescription survive. A preflight validation failure alone does not exercise rollback.
 - [ ] Run `npm.cmd run desktop:build` on the target machine. The CSS worker connection failed under Turbopack here. An isolated Webpack build with precompiled CSS passed after adjusting the staging location in the test copy.
-- [ ] Launch the packaged app offline. Repeat the demonstration, check keyboard navigation and Urdu rendering, reopen a profile after restart and record cold startup time.
+- [ ] Launch the packaged app offline. Repeat the demonstration, check keyboard navigation, reopen a profile after restart and record cold startup time.
 - [ ] Verify a backup restores on an isolated instance. Record the restore location and test results before scheduling a clinic update. If any check fails, hold deployment and record the failed step.

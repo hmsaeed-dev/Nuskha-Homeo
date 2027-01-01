@@ -34,9 +34,8 @@ export function useMedicineSearch(
     () => createMedicineSearch(medicines, timesPrescribed),
     [medicines, timesPrescribed]
   );
-  // The Latin name matcher would discard the Urdu portion of a mixed query.
   const results = useMemo(
-    () => /\p{Script=Arabic}/u.test(typed) ? [] : findNames(typed, MAX_NAMES + 1),
+    () => findNames(typed, MAX_NAMES + 1),
     [findNames, typed]
   );
   const names = useMemo(() => results.slice(0, MAX_NAMES), [results]);

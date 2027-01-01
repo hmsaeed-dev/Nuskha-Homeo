@@ -212,40 +212,21 @@ tests. The audit command retains the old matcher for historical comparisons.
 
 ## Phase 6 - Offline symptom vocabulary
 
-The Symptoms search and medicine text search share
-`src/utils/symptomVocabulary.json`. Its 234 targets cover 157 symptoms,
-57 body or anatomy terms and 20 modifiers. The file includes 341 English
-alternatives, 524 Roman Urdu strings and 324 Urdu strings before keyboard
-normalization. These counts describe vocabulary, not new rubrics.
+Symptoms and medicine text search share English synonyms in
+`src/utils/symptomVocabulary.json`. The longest phrase matches first.
+For example, "head pain" becomes "headache". Search checks word prefixes
+across the chapter and heading path. Try "night cough" and inspect the
+parent headings. Unknown negative phrases and queries over twelve search
+words return a message.
 
-The search box follows the writing direction. Try headache, sar dard or سر درد.
-Try night cough, raat ko khansi or رات کو کھانسی. The UI shows the English
-query used for a translation. The source passages stay in their original language.
-
-The translator normalizes keyboard forms, then looks up the longest available
-phrase first. This lets نیند نہ آنا match sleeplessness instead of sleep.
-It preserves times and mixed queries such as کھانسی night. Unknown Urdu terms,
-unsupported negative phrases and queries over twelve translated terms receive
-a message so dropped words cannot silently broaden the result. Latin words
-outside the dictionary still use the original prefix search. OPD is unchanged.
-
-This is dictionary lookup. It cannot interpret arbitrary sentences or ensure
-that every modifier in a source passage applies to the same symptom. Review
-the displayed terms and original context. The vocabulary has automated
-coverage tests and still needs human language review.
-
-To extend the vocabulary, add an English search target, group, and lists of
-alternative spellings. A normalized phrase can map to only one target.
-Run `npx tsx --test scripts/books/symptomSearch.test.ts` with local Kent data.
-The tests check every translation, target coverage, and identical result IDs
-for nine example groups using the same parent filtering as symptom search.
+Run `npx tsx --test scripts/books/symptomSearch.test.ts` with local Kent data
+to check synonyms, matching paths and result IDs.
 
 ## Phase 7 - Profile and symptom navigation
 
 Open a medicine and select an available source. All sources is the default.
 Clarke entries provide bibliographic information only. In Boericke, use the
-profile search to filter sections by heading or text in English, Roman Urdu
-or Urdu. Clear or Escape restores the sections. The section picker and wide
+profile search to filter sections by heading or text. Clear or Escape restores the sections. The section picker and wide
 screen contents list include the introduction and split modalities when present.
 Display labels are mapped in src/utils/profileSections.ts. The original headings
 remain visible when renamed, and section IDs use original positions.

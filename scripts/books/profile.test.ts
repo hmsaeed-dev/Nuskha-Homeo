@@ -18,9 +18,9 @@ test('original headings and text survive display normalization and filtered navi
   assert.equal(profileSections(sections,'mental').matches.length,1);
   assert.equal(profileSections(sections,'historical dosage').matches[0].id,'section-2');
   assert.equal(profileSections(sections,'morning').matches[0].id,'section-1');
-  assert.equal(profileSections(sections,'رات').matches[0].body,sections[0].body);
-  assert.equal(profileSections(sections,'morning کھانسی').matches.length,0);
-  assert.equal(profileSections(sections,'night نامعلوم').matches.length,0);
+  assert.equal(profileSections(sections,'night').matches[0].body,sections[0].body);
+  assert.equal(profileSections(sections,'morning cough').matches.length,0);
+  assert.equal(profileSections(sections,'night unknown').matches.length,0);
   assert.equal(profileSections(sections,'').matches.length,3);
 });
 

@@ -2,15 +2,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toSearchText, hasEveryTerm, toSearchTerms, markTerms } from '../../src/utils/bookSearch';
-import { translateSymptoms } from '../../src/utils/translateSymptoms';
+import { parseSymptoms } from '../../src/utils/parseSymptoms';
 import vocabulary from '../../src/utils/symptomVocabulary.json';
 import { KENT_JSON } from './paths';
 import type { KentBook } from './validation';
 
-test('every phrase resolves to its English query in all three scripts', () => {
+test('every phrase resolves to its English query', () => {
   for (const row of vocabulary) {
-    for (const label of [row.query,...row.english,...row.roman,...row.urdu]) {
-      assert.deepEqual(translateSymptoms(label).words,row.query.split(' '),label);
+    for (const label of [row.query,...row.english]) {
+      assert.deepEqual(parseSymptoms(label).words,row.query.split(' '),label);
       assert.deepEqual(toSearchTerms(label),toSearchTerms(row.query),label);
     }
   }
@@ -29,29 +29,23 @@ test('every vocabulary target has a matching Kent path', () => {
   assert.deepEqual(missing.map(r=>r.query),[]);
 });
 
-test('phrases preserve timing, side, direction and Urdu keyboard forms', () => {
+test('phrases preserve timing and side, and reject invalid queries', () => {
   const matches = (path:string, query:string) => {
     const terms = toSearchTerms(query);
     return terms.length > 0 && hasEveryTerm(toSearchText(path),terms);
   };
-  assert(matches('Head > Pain, headache in general > night','رات کو سَر دَرد'));
-  assert(!matches('Head > Pain, headache in general > morning','raat ko sar dard'));
-  assert(matches('Eye > Pain > left','بائیں آنکھ میں درد'));
-  assert(!matches('Eye > Pain > right','بائیں آنکھ میں درد'));
-  assert(matches('Cough > Night','كھانسی night'));
-  assert(matches('Cough > 3 a.m.','کھانسی ۳am'));
-  assert(matches('Headache > motion agg.','sar dard harkat se zyada'));
-  assert(!matches('Headache > motion agg.','sar dard harkat se aram'));
-  assert(matches('Sleep > Sleeplessness','neend nahi aati'));
-  assert(matches('Respiration > Difficult','سانس پھولنا'));
-  assert(markTerms('Headache',toSearchTerms('سر درد'))[0].isMatch);
-  for (const query of ['no fever','بخار نہیں','khansi nahi','cough نامعلوم','cough '.repeat(13)]) {
-    assert(translateSymptoms(query).problem,query);
+  assert(matches('Head > Pain, headache in general > night','night headache'));
+  assert(matches('Eye > Pain > left','left eye pain'));
+  assert(!matches('Eye > Pain > right','left eye pain'));
+  assert(matches('Cough > 3 a.m.','cough 3am'));
+  assert(markTerms('Headache',toSearchTerms('head pain'))[0].isMatch);
+  for (const query of ['no fever','without cough','cough '.repeat(13)]) {
+    assert(parseSymptoms(query).problem,query);
     assert.deepEqual(toSearchTerms(query),[]);
   }
 });
 
-test('common English, Urdu and Roman Urdu phrases return identical reference IDs', () => {
+test('English synonyms return identical reference IDs', () => {
   const kent: KentBook = JSON.parse(fs.readFileSync(KENT_JSON,'utf8'));
   const paths: string[] = [];
   for (const row of kent.rubrics) {
@@ -67,20 +61,9 @@ test('common English, Urdu and Roman Urdu phrases return identical reference IDs
     }
     return ids;
   }
-  for (const [english,roman,urdu] of [
-    ['headache','sar dard','سر درد'],
-    ['cough','khansi','کھانسی'],
-    ['fever','bukhar','بخار'],
-    ['insomnia','neend na ana','نیند نہ آنا'],
-    ['joint pain','joron ka dard','جوڑوں کا درد'],
-    ['abdominal pain','pait mein dard','پیٹ میں درد'],
-    ['night cough','raat ko khansi','رات کو کھانسی'],
-    ['left eye pain','baen aankh mein dard','بائیں آنکھ میں درد'],
-    ['shortness of breath','saans phoolna','سانس پھولنا']
-  ]) {
-    const ids = search(english);
-    assert(ids.length,english);
-    assert.deepEqual(search(roman),ids,roman);
-    assert.deepEqual(search(urdu),ids,urdu);
+  for (const [term, synonym] of [['headache','head pain'],['fever','pyrexia'],['cough','coughing']]) {
+    const ids = search(term);
+    assert(ids.length > 0);
+    assert.deepEqual(search(synonym),ids);
   }
 });

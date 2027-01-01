@@ -35,7 +35,7 @@ async function measure(label:string,run:()=>Promise<number>) {
   console.log(label,hits,'hits, median ms',times.sort((a,b)=>a-b)[3].toFixed(3));
 }
 async function benchmark() {
-  for(const query of ['sar dard','cough','fever']) {
+  for(const query of ['headache','cough','fever']) {
     await measure('Kent '+query,async()=> (await searchSymptoms(query)).symptoms.length);
     await measure('Boericke '+query,async()=> (await searchMedicineText(query)).length);
   }

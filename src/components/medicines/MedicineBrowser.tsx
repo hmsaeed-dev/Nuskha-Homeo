@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { Clock } from 'lucide-react';
 import { MedicineSearch } from '@/hooks/useMedicineSearch';
 import { Medicine } from '@/types/medicines';
-import { translateSymptoms } from '@/utils/translateSymptoms';
+import { parseSymptoms } from '@/utils/parseSymptoms';
 import { toSearchTerms } from '@/utils/bookSearch';
 import { moveThroughList } from '@/utils/listKeys';
 import { MarkedText } from './BookText';
@@ -58,7 +58,7 @@ export const MedicineBrowser: React.FC<MedicineBrowserProps> = ({
   const listRef = useRef<HTMLDivElement>(null);
   const typed = query.trim();
   const { names, texts, isSearchingText } = search;
-  const translation = useMemo(() => translateSymptoms(typed), [typed]);
+  const parsedQuery = useMemo(() => parseSymptoms(typed), [typed]);
   const terms = useMemo(() => toSearchTerms(typed), [typed]);
 
   const letters = useMemo(
@@ -185,7 +185,7 @@ export const MedicineBrowser: React.FC<MedicineBrowserProps> = ({
           {texts.length > 0 && (
             <>
               <ListTitle>
-                In Boericke’s text{translation.translated && ' — ' + translation.words.join(' ').replaceAll('_', ' ')}
+                In Boericke’s text{parsedQuery.expanded && ' — ' + parsedQuery.words.join(' ').replaceAll('_', ' ')}
               </ListTitle>
               <ul>
                 {texts.map(({ medicine, section, excerpt }) =>
@@ -209,7 +209,7 @@ export const MedicineBrowser: React.FC<MedicineBrowserProps> = ({
           )}
           {typed && !isSearchingText && names.length === 0 && texts.length === 0 && (
             <ReferenceEmpty>
-              {translation.problem ?? `No medicine or description matches “${typed}”. Try another spelling.`}
+              {parsedQuery.problem ?? `No medicine or description matches “${typed}”. Try another spelling.`}
             </ReferenceEmpty>
           )}
         </div>

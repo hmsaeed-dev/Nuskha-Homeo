@@ -14,7 +14,7 @@ import {
   SymptomMedicine,
   SymptomSearch,
 } from '@/types/medicines';
-import { translateSymptoms } from '@/utils/translateSymptoms';
+import { parseSymptoms } from '@/utils/parseSymptoms';
 import { toSearchTerms } from '@/utils/bookSearch';
 import { moveThroughList } from '@/utils/listKeys';
 import { MarkedText } from './BookText';
@@ -89,7 +89,7 @@ export const SymptomBrowser: React.FC<SymptomBrowserProps> = ({
   const settled = useSettled(typed);
   const isSearching = typed !== '';
   const waiting = typed !== settled;
-  const translation = useMemo(() => translateSymptoms(settled), [settled]);
+  const parsedQuery = useMemo(() => parseSymptoms(settled), [settled]);
   const terms = useMemo(() => toSearchTerms(settled), [settled]);
 
   const chapters = useReference<string[]>('/api/symptoms');
@@ -234,9 +234,9 @@ export const SymptomBrowser: React.FC<SymptomBrowserProps> = ({
                 : 'Searching…'}
           </h2>
         )}
-        {isSearching && !waiting && translation.translated && (
+        {isSearching && !waiting && parsedQuery.expanded && (
           <p role="status" className="px-1 text-sm text-content-secondary">
-            Searching for <strong>{translation.words.join(' ').replaceAll('_', ' ')}</strong>
+            Searching for <strong>{parsedQuery.words.join(' ').replaceAll('_', ' ')}</strong>
           </p>
         )}
         {isSearching && search.data && search.data.addedWords.length > 0 && (
@@ -249,7 +249,7 @@ export const SymptomBrowser: React.FC<SymptomBrowserProps> = ({
         {current.error && <ReferenceError message={current.error} onRetry={current.retry} />}
         {isSearching && symptoms?.length === 0 && (
           <ReferenceEmpty>
-            {translation.problem ? translation.problem : scope && total > 0
+            {parsedQuery.problem ? parsedQuery.problem : scope && total > 0
               ? `Nothing in ${scope} matches “${settled}”.`
               : `No symptom matches “${settled}”. Try fewer or simpler words.`}
           </ReferenceEmpty>

@@ -1,4 +1,4 @@
-import { translateSymptoms } from './translateSymptoms';
+import { parseSymptoms } from './parseSymptoms';
 
 /**
  * Everyday words and American spellings, with the words Kent and Boericke use
@@ -67,7 +67,7 @@ const withoutPlural = (word: string): string =>
 
 /** Splits what the doctor typed into terms, all of which must be found. */
 export function toSearchTerms(query: string): SearchTerm[] {
-  return translateSymptoms(query).words.map((typed) => {
+  return parseSymptoms(query).words.map((typed) => {
     const word = withoutPlural(typed.replaceAll('_', ' '));
     const alternatives = Object.hasOwn(BOOK_WORDS, word) ? BOOK_WORDS[word] :
       Object.hasOwn(BOOK_WORDS, typed) ? BOOK_WORDS[typed] : [];

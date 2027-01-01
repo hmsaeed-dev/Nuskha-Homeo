@@ -1,6 +1,6 @@
 ﻿import type { Medicine, MedicineProfile, SymptomMedicine } from '../types/medicines';
 import { hasEveryTerm, toSearchTerms, toSearchText } from './bookSearch';
-import { translateSymptoms } from './translateSymptoms';
+import { parseSymptoms } from './parseSymptoms';
 
 export type GradeFilter = 'all' | '1' | '2' | '3';
 export type ProfileView = {
@@ -25,7 +25,7 @@ const labels = new Map(Object.entries({
 
 export function profileSections(sections: MedicineProfile['sections'], query: string) {
   const terms = toSearchTerms(query);
-  const problem = translateSymptoms(query).problem;
+  const problem = parseSymptoms(query).problem;
   // A literal English heading may differ from the dictionary target. Never
   // strip non-Latin qualifiers to produce a wider literal search.
   const literal = /^[\x00-\x7f]+$/.test(query) ? toSearchText(query).trim() : '';
