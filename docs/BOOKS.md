@@ -9,6 +9,8 @@ how often each has been prescribed.
 | Boericke, *Materia Medica* | A page about each of 688 medicines | `ref.materia_medica_sections` |
 | Kent, *Repertory* | 65,592 symptoms, the medicines for each, and "See" notes as links | `ref.rubrics`, `ref.rubric_remedies`, `ref.rubric_links` |
 
+Clarke supplies additional index references bundled with the application. See the source review below for coverage.
+
 Kent grades each medicine for a symptom: 3 is strongest, 1 is mildest.
 
 ## Loading the text
@@ -295,7 +297,7 @@ The [Kent review table](KENT-REVIEW.md) records all 20 candidate pairs.
 All 59 shared rubrics occur in the Aur-m and Aur-m-n pair. Preserve both
 abbreviations and their individual grades. Before staging an installation,
 run the review snapshot check, books:validate and checkCompatibility.ts.
-See the [release checklist](MEDICINES-VIVA.md#release-checks-still-open)
+See the [release checklist](MEDICINES-VIVA.md#release-checklist)
 for the disposable database trial. The snapshot check never runs an import.
 
 ## Phase 12 SQL rehearsal

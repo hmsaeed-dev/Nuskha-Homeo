@@ -1,7 +1,19 @@
 # Nuskha — Homoeopathic Clinic Workspace
 
-Nuskha is a local-first Next.js clinic workspace backed by MS SQL Server (`NuskhaDB`). It can be
-run in a browser during development or packaged as a self-contained Windows Electron desktop app.
+Nuskha brings the OPD and a searchable homoeopathic reference library to one Windows PC.
+Review visits, write prescriptions, record follow-ups and settle dues offline. The desktop
+app uses Electron, Next.js and local SQL Server. A browser can run the development interface.
+
+## Medicines
+
+After [local book setup](docs/BOOKS.md), try **headache**, **sar dard** or **سر درد**
+in Symptoms. Selected phrases lead to English entries in Kent’s Repertory. Search medicine
+names, abbreviations and aliases, read Boericke profiles and follow Clarke index citations.
+The library works independently of patient records and never fills a prescription.
+
+See the [product pitch](docs/Nuskha-Pitch.md), [product brief](docs/PRODUCT.md) and
+[release checklist](docs/MEDICINES-VIVA.md#release-checklist). The desktop build is in testing.
+The repository excludes the full book text.
 
 Made by [HMSaeed](https://hmsaeed.com). Website: [nuskha.hmsaeed.com](https://nuskha.hmsaeed.com).
 
